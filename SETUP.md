@@ -26,6 +26,6 @@ The importer reads the live Fabric dbo tables, preserves identifiers and passwor
 
 ## Run locally
 
-From `backend`, activate the virtual environment, install `requirements.txt` and run `python -m uvicorn app.main:app --port 8000`. From the repository root run `npm install` and `npm run dev`.
+Install `backend/requirements.txt` in the backend virtual environment. From the repository root, run `./backend/start_backend.sh` to start the API with automatic reload for changes under `backend/app`. If an older backend is running on port 8000, stop it with Ctrl+C in its terminal first. In a second terminal, run `npm install` and `npm run dev` from the repository root.
 
 Check `http://localhost:8000/health/database` for a successful Supabase connection. Open `http://localhost:5173` and sign in using an imported account. For isolated regression tests, run `python -m pytest -q` from `backend`. Those tests create a dedicated SQLite database.
