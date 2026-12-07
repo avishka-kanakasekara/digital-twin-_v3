@@ -504,7 +504,7 @@ def create_role(db: Client, payload: dict[str, Any], actor: str) -> dict[str, An
         "department": _clean(payload.get("department") or incumbent.get("department"), 200) or None,
         "incumbent_employee_id": incumbent_id,
         "owner_manager_id": payload.get("owner_manager_id") or incumbent.get("manager_id") or None,
-        "is_business_critical": critical,
+        "is_business_critical": int(critical),
         "criticality_reason": _clean(payload.get("criticality_reason"), 1000) or None,
         "departure_risk": payload.get("departure_risk") or "Medium",
         "expected_departure_date": payload.get("expected_departure_date") or None,
@@ -568,7 +568,7 @@ def update_role(db: Client, role_id: str, payload: dict[str, Any], actor: str) -
     if "criticality_reason" in changes:
         changes["criticality_reason"] = _clean(changes["criticality_reason"], 1000) or None
     if "is_business_critical" in changes:
-        changes["is_business_critical"] = bool(changes["is_business_critical"])
+        changes["is_business_critical"] = int(bool(changes["is_business_critical"]))
         if changes["is_business_critical"] and not role.get("is_business_critical"):
             changes["flagged_by"] = actor
             changes["flagged_at"] = _now().isoformat()
@@ -1641,6 +1641,8 @@ def employee_view(db: Client, employee_id: str) -> dict[str, Any]:
         if task.get("status") == TASK_COMPLETE or task.get("cancelled_at"):
             continue
         plan = _plan_row(db, task["plan_id"])
+        if _record_row(db, plan["succession_record_id"])["pairing_status"] == STATUS_WITHDRAWN:
+            continue
         role = _role_row(db, plan["role_id"])
         view = _task_view(task, employees, _today())
         view["role_title"] = role["role_title"]

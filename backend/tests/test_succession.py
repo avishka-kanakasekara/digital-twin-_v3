@@ -351,3 +351,72 @@ def test_knowledge_transfer_plan_can_be_generated_before_a_slate(world):
     assert plan["drafted_by"] == "Template"
     again = succession.open_role_plan(db, world["role"]["id"], "HR", use_ai=False)
     assert again["id"] == plan["id"]
+
+
+def test_reference_transfer_signatures_readiness_and_retry(world):
+    from app.routers.succession import TransferAction
+    from app.services import succession_transfer as transfer
+
+    db = world["db"]
+    role_id = world["role"]["id"]
+    hr = {"id": "hr", "full_name": "HR Reviewer", "access_role": "hr"}
+    inc = {"id": world["incumbent"], "full_name": "Incumbent"}
+    heir = {"id": world["strong"], "full_name": "Successor"}
+
+    def view():
+        return next(r for r in transfer.catalogue(db, hr) if r["id"] == role_id)
+
+    def act(action, actor=hr, **kwargs):
+        transfer.mutate(db, role_id, action, TransferAction(revision=view()["revision"], **kwargs), actor)
+
+    assert view()["successor"] is None
+    act("confirm", target=heir["id"])
+    row = view()
+    assert len(row["steps"]) == 3 * len(row["domains"]) + 2
+    with pytest.raises(HTTPException, match="Refresh"):
+        transfer.mutate(db, role_id, "step", TransferAction(revision=0, target=row["steps"][0]["id"], done=True), hr)
+    with pytest.raises(HTTPException, match="90%"):
+        act("complete")
+    with pytest.raises(HTTPException, match="incumbent or successor"):
+        act("sign", target="0", reference="Reviewed runbook v1")
+    for step in row["steps"][:-1]:
+        act("step", target=step["id"], done=True)
+    for artifact in row["artifacts"]:
+        key = artifact["key"]
+        act("sign", inc, target=key, reference="Reviewed runbook v1")
+        with pytest.raises(HTTPException, match="cannot be changed"):
+            act("sign", heir, target=key, reference="Other runbook")
+        act("sign", heir, target=key)
+    assert view()["can_complete"]
+    act("complete")
+    assert view()["risk"] == "Transferred"
+    assert all(heir["id"] in {p["id"] for p in d["holders"]} for d in view()["domains"])
+    with pytest.raises(HTTPException, match="already signed off"):
+        act("complete")
+    xp = db.table("xp_transactions").select("amount").eq("employee_id", heir["id"]).eq("category", "succession").execute().data
+    assert xp == [{"amount": 500}]
+
+
+def test_transfer_replacement_archives_plan_and_discards_signatures(world, monkeypatch):
+    from app.routers.succession import TransferAction
+    from app.services import succession_transfer as transfer
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "AUTH_ENFORCE", True)
+    db, role_id = world["db"], world["role"]["id"]
+    hr = {"id": "test-hr", "access_role": "hr", "full_name": "HR"}
+    incumbent = {"id": world["incumbent"], "full_name": "Incumbent"}
+    unrelated = {"id": "unrelated", "access_role": "employee"}
+    assert not any(r["id"] == role_id for r in transfer.catalogue(db, unrelated))
+    with pytest.raises(HTTPException) as denied:
+        transfer.mutate(db, role_id, "confirm", TransferAction(revision=0, target=world["strong"]), incumbent)
+    assert denied.value.status_code == 403
+    transfer.mutate(db, role_id, "confirm", TransferAction(revision=0, target=world["strong"]), hr)
+    transfer.mutate(db, role_id, "sign", TransferAction(revision=1, target="0", reference="Runbook version 1"), incumbent)
+    transfer.mutate(db, role_id, "confirm", TransferAction(revision=2, target=world["tie_a"]), hr)
+    row = next(r for r in transfer.catalogue(db, hr) if r["id"] == role_id)
+    assert row["successor"]["id"] == world["tie_a"]
+    assert all(not artifact["signers"] for artifact in row["artifacts"])
+    assert row["progress"] == 0
+    assert len(db.table("succession_records").select("id").eq("role_id", role_id).eq("pairing_status", "Withdrawn").execute().data) == 1
+    assert any(r["role_title"] == row["title"] for r in succession.employee_view(db, world["tie_a"])["considered"])

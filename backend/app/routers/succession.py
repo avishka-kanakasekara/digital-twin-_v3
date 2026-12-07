@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from app.database import get_db
 from app.services import succession
 from app.services.authorization import access_role, settings_enforce
-from app.utils.auth import get_optional_employee
+from app.utils.auth import get_current_employee, get_optional_employee
 
 router = APIRouter(prefix="/api/succession", tags=["Succession & Knowledge Transfer"])
 
@@ -306,3 +306,38 @@ def ask(body: AskBody, actor: dict | None = Depends(get_optional_employee)):
         else:
             _hr(actor)
     return succession.answer(_db(), body.persona, body.question, body.employee_id, body.manager_id)
+
+
+class TransferAction(BaseModel):
+    revision: int = Field(ge=0)
+    target: str = Field(default="", max_length=150)
+    done: bool | None = None
+    reference: str | None = Field(default=None, max_length=1000)
+
+
+@router.get("/transfers")
+def transfers(actor: dict = Depends(get_current_employee)):
+    from app.services import succession_transfer
+    return {"roles": succession_transfer.catalogue(_db(), actor), "can_manage": succession_transfer.management(actor)}
+
+
+@router.post("/transfers/{role_id}/{action}", status_code=204)
+def transfer_action(role_id: str, action: Literal["confirm", "step", "sign", "complete"], body: TransferAction,
+                    actor: dict = Depends(get_current_employee)):
+    from app.services import succession_transfer
+    succession_transfer.mutate(_db(), role_id, action, body, actor)
+
+
+@router.get("/transfer-notifications")
+def transfer_notifications(actor: dict = Depends(get_current_employee)):
+    from app.services import succession_transfer as transfer
+    db = _db()
+    if db.db.dialect == "sqlite":
+        transfer.ensure_local_schema(db)
+    items = []
+    for row in transfer.all_rows(db, "succession_handovers"):
+        state = succession._loads(row["payload"], {})
+        notice = state.get("notice")
+        if notice and (actor["id"] in notice["recipients"] or access_role(actor) in _PRIVILEGED):
+            items.append({"id": row["id"], "title": notice["role"], "successor": notice["successor"], "at": state["completed_at"]})
+    return sorted(items, key=lambda item: item["at"], reverse=True)[:25]

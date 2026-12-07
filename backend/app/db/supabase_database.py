@@ -117,6 +117,20 @@ class SupabaseDatabase:
     def transaction(self):
         yield
 
+    def commit_handover(self, role_id, revision, state, change):
+        from fastapi import HTTPException
+        from postgrest.exceptions import APIError
+
+        try:
+            self._client.rpc("commit_succession_handover", {
+                "role_key": role_id, "expected_revision": revision,
+                "state_text": state, "change": change,
+            }).execute()
+        except APIError as exc:
+            if exc.code == "40001":
+                raise HTTPException(409, "This transfer changed. Refresh and try again.") from exc
+            raise FabricDataError("Could not save the handover transaction.") from exc
+
     def health(self) -> dict[str, str]:
         self.table("employees").select("id").limit(1).execute()
         return {"status": "healthy", "database": "supabase"}
