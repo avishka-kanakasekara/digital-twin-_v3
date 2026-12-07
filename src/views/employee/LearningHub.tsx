@@ -65,7 +65,7 @@ const Meter: React.FC<{ label: string; level: number; tone: 'now' | 'need' | 'ga
     <div className="lr-meter__top"><span>{label}</span><strong>{level}/{max}</strong></div>
     <div className="lr-meter__track" aria-hidden>
       <span className={`lr-meter__fill lr-meter__fill--${tone}`} style={{ width: `${Math.max(0, Math.min(100, (level / Math.max(max, 1)) * 100))}%` }} />
-      </div>
+    </div>
   </div>
 );
 
@@ -115,7 +115,7 @@ const GapBoard: React.FC<{
       const onPlan = new Set(plan?.items.map((item) => item.course_id) ?? []);
       const selected = picked[gap.source_gap_reference] ?? [];
       const fresh = selected.filter((id) => !onPlan.has(id));
-  return (
+      return (
         <article className={gap.source_gap_reference === focusId ? 'lr-gap lr-gap--focus' : 'lr-gap'} id={`lr-gap-${gap.source_gap_reference}`} key={gap.source_gap_reference}>
           <div className="lr-gap__head">
             <div>
@@ -124,10 +124,10 @@ const GapBoard: React.FC<{
                 {gap.strategic && <span className="lr-pill lr-pill--violet">Strategic</span>}
                 {gap.mandatory && <span className="lr-pill lr-pill--high">Mandatory</span>}
                 <span className="lr-pill">{gap.learning_plan_id ? 'Plan open' : 'No plan'}</span>
-          </div>
+              </div>
               <h2 className="lh-section__title" style={{ marginTop: '0.45rem' }}>{gap.skill}</h2>
               <p className="lh-section__sub">{shownLevels(gap).current}/{shownLevels(gap).scale} now, {shownLevels(gap).required}/{shownLevels(gap).scale} required. {gap.why}</p>
-        </div>
+            </div>
             <div className="lr-gap__actions">
               {matches.length === 0 ? (
                 <Button disabled={busy === 'course-create'} onClick={() => onCreateCourse(gap)}>Create a course</Button>
@@ -139,12 +139,12 @@ const GapBoard: React.FC<{
                 </Button>
               )}
               {matches.length > 0 && <Button variant="ghost" size="sm" onClick={() => onCreateCourse(gap)}>New course</Button>}
-        </div>
-              </div>
+            </div>
+          </div>
           <div className="flex flex-wrap gap-6">
             <Meter label="Current" level={shownLevels(gap).current} max={shownLevels(gap).scale} tone="now" />
             <Meter label="Required" level={shownLevels(gap).required} max={shownLevels(gap).scale} tone="need" />
-            </div>
+          </div>
           {matches.length === 0 ? (
             <p className="lr-note">No active course raises {gap.skill} above {shownLevels(gap).current}/{shownLevels(gap).scale}. Create one, then generate the plan.</p>
           ) : (
@@ -167,13 +167,13 @@ const GapBoard: React.FC<{
                   </label>
                 );
               })}
-        </div>
+            </div>
           )}
         </article>
       );
     })}
-    </div>
-  );
+  </div>
+);
 
 export const LearningHub: React.FC = () => {
   const { currentEmployee, loading: employeeLoading } = useEmployee();
@@ -249,7 +249,7 @@ export const LearningHub: React.FC = () => {
     const token = ++loadToken.current;
     if (initial) setLoading(true);
     else setRefreshing(true);
-      setError(null);
+    setError(null);
     const settled = await Promise.allSettled([
       learningRecommendationAPI.gaps(currentEmployee.id),
       learningRecommendationAPI.plans(currentEmployee.id),
@@ -598,7 +598,6 @@ export const LearningHub: React.FC = () => {
       <div className="learning-hub">
         {toast && createPortal(<div className={`lr-toast lr-toast--${toast.type}`}>{toast.message}</div>, document.body)}
 
-        <>
           <section className="lh-hero">
             <div className="lh-hero__glow lh-hero__glow--tr" />
             <div className="lh-hero__glow lh-hero__glow--bl" />
@@ -608,8 +607,8 @@ export const LearningHub: React.FC = () => {
                 <div className="lh-score-badge__core">
                   <span className="lh-score-badge__label">Gap</span>
                   <span className="lh-score-badge__num">{focusGap ? focusGap.gap_levels : 0}</span>
-                  </div>
                 </div>
+              </div>
               <div className="lh-hero__main">
                 <div className="lh-hero__kicker"><Sparkles size={12} /> What to learn next</div>
                 {focusGap ? (
@@ -619,7 +618,7 @@ export const LearningHub: React.FC = () => {
                     <div className="mt-3 flex flex-wrap gap-4">
                       <Meter label="Current" level={shownLevels(focusGap).current} max={shownLevels(focusGap).scale} tone="now" />
                       <Meter label="Required" level={shownLevels(focusGap).required} max={shownLevels(focusGap).scale} tone="need" />
-                </div>
+                    </div>
                     <div className="lr-pills" style={{ marginTop: '0.75rem' }}>
                       <span className={priorityClass(focusGap.priority_label)}>{focusGap.priority_label} priority {focusGap.priority_score}</span>
                       {focusGap.strategic && <span className="lr-pill lr-pill--violet">Strategic</span>}
@@ -658,7 +657,7 @@ export const LearningHub: React.FC = () => {
                   {item.icon}{item.label}
                 </button>
               ))}
-              </div>
+            </div>
           </div>
           {refreshing && <p className="text-xs font-semibold text-secondary">Refreshing records…</p>}
 
@@ -695,9 +694,9 @@ export const LearningHub: React.FC = () => {
                     </button>
                   ))}
                 </Card>
-          </div>
-        </div>
-      )}
+              </div>
+            </div>
+          )}
 
           {tab === 'Gaps' && (
             <>
@@ -751,7 +750,7 @@ export const LearningHub: React.FC = () => {
           )}
 
           {tab === 'Catalogue' && (
-      <div className="lh-stack">
+            <div className="lh-stack">
               <div className="lh-section__head">
                 <div>
                   <h2 className="lh-section__title">Course catalogue</h2>
@@ -794,15 +793,15 @@ export const LearningHub: React.FC = () => {
                         {course.strategic_priority_flag && <span className="lr-pill lr-pill--violet">Strategic</span>}
                         {course.is_mandatory && <span className="lr-pill lr-pill--high">Mandatory</span>}
                         {!course.has_assessment && <span className="lr-pill">No assessment</span>}
-                </div>
+                      </div>
                       <h3 style={{ marginTop: '0.55rem' }}>{course.course_title}</h3>
                       <p>{course.provider} · {course.modality} · {course.duration_hours}h · {money(course.cost_lkr)}</p>
                       <p>{course.skills.map((skill) => `${skill.skill_name} → level ${skill.level_delivered}`).join(' · ')}</p>
-              </button>
-          ))}
-        </div>
+                    </button>
+                  ))}
+                </div>
               )}
-      </div>
+            </div>
           )}
 
           {tab === 'Assessments' && (
@@ -813,7 +812,7 @@ export const LearningHub: React.FC = () => {
                 const plan = plans.find((row) => row.items.some((entry) => entry.id === item.learning_plan_item_id));
                 return <AssessmentCard key={item.id} item={item} busy={busy} onAct={act} planTitle={plan?.title} onOpenPlan={plan ? () => openPlan(plan.id) : undefined} />;
               })}
-    </div>
+            </div>
           )}
 
           {tab === 'Record' && (
@@ -832,8 +831,8 @@ export const LearningHub: React.FC = () => {
                   </div>
                 </Card>
               ))}
-        </div>
-      )}
+            </div>
+          )}
 
           {tab === 'Team' && (
             <Card glass={false} className="lh-section">
@@ -841,13 +840,13 @@ export const LearningHub: React.FC = () => {
                 <div>
                   <h2 className="lh-section__title">Team learning</h2>
                   <p className="lh-section__sub">{teamLoading ? 'Loading the people in scope…' : team?.scope || (team ? `${team.team_size} people in scope.` : 'Team metrics were not returned.')}</p>
+                </div>
               </div>
-            </div>
               <div className="lr-metric-grid">
                 <div className="lr-metric"><span>Mandatory</span><strong>{ratioLabel(team?.mandatory_compliance)}</strong></div>
                 <div className="lr-metric"><span>Strategic coverage</span><strong>{ratioLabel(team?.strategic_coverage)}</strong></div>
                 <div className="lr-metric"><span>Unverified passes</span><strong>{team?.unverified_completions?.length ?? 0}</strong></div>
-            </div>
+              </div>
               <div className="lr-filters" style={{ marginTop: '1rem' }}>
                 <input aria-label="Filter team by employee" placeholder="Employee" value={teamEmployee} onChange={(event) => setTeamEmployee(event.target.value)} />
                 <input aria-label="Filter team by skill" placeholder="Skill" value={teamSkill} onChange={(event) => setTeamSkill(event.target.value)} />
@@ -904,206 +903,204 @@ export const LearningHub: React.FC = () => {
                 )}
               </Card>
             ) : (
-            <div className="lh-stack">
-              <div className="lr-metric-grid">
-                <div className="lr-metric"><span>Mandatory compliance</span><strong>{ratioLabel(org.mandatory_compliance)}</strong><em>{org.mandatory_compliance.verified_completed}/{org.mandatory_compliance.assigned} verified</em></div>
-                <div className="lr-metric"><span>Strategic coverage</span><strong>{ratioLabel(org.strategic_coverage)}</strong><em>{org.strategic_coverage.verified_completed}/{org.strategic_coverage.assigned} verified</em></div>
-                <div className="lr-metric"><span>Verified skill gains</span><strong>{org.verified_skill_gains}</strong><em>{org.unverified_passes} passed and still unverified</em></div>
-                <div className="lr-metric"><span>Learning hours</span><strong>{org.learning_hours}</strong><em>Open plans only</em></div>
-                <div className="lr-metric"><span>Catalogue cost</span><strong>{money(org.catalogue_cost_lkr)}</strong><em>On open plans</em></div>
-                <div className="lr-metric"><span>Abandoned plans</span><strong>{org.abandoned_plans}</strong></div>
-              </div>
-              {org.assessment_outcomes && (
+              <div className="lh-stack">
+                <div className="lr-metric-grid">
+                  <div className="lr-metric"><span>Mandatory compliance</span><strong>{ratioLabel(org.mandatory_compliance)}</strong><em>{org.mandatory_compliance.verified_completed}/{org.mandatory_compliance.assigned} verified</em></div>
+                  <div className="lr-metric"><span>Strategic coverage</span><strong>{ratioLabel(org.strategic_coverage)}</strong><em>{org.strategic_coverage.verified_completed}/{org.strategic_coverage.assigned} verified</em></div>
+                  <div className="lr-metric"><span>Verified skill gains</span><strong>{org.verified_skill_gains}</strong><em>{org.unverified_passes} passed and still unverified</em></div>
+                  <div className="lr-metric"><span>Learning hours</span><strong>{org.learning_hours}</strong><em>Open plans only</em></div>
+                  <div className="lr-metric"><span>Catalogue cost</span><strong>{money(org.catalogue_cost_lkr)}</strong><em>On open plans</em></div>
+                  <div className="lr-metric"><span>Abandoned plans</span><strong>{org.abandoned_plans}</strong></div>
+                </div>
+                {org.assessment_outcomes && (
+                  <Card glass={false} className="lh-section">
+                    <h2 className="lh-section__title">Assessment outcomes</h2>
+                    <div className="lr-pills" style={{ marginTop: '0.8rem' }}>
+                      <span className="lr-pill lr-pill--low">Passed {org.assessment_outcomes.passed}</span>
+                      <span className="lr-pill lr-pill--high">Failed {org.assessment_outcomes.failed}</span>
+                      <span className="lr-pill">Pending sync {org.assessment_outcomes.pending_sync}</span>
+                      <span className="lr-pill lr-pill--sky">Synced {org.assessment_outcomes.synced}</span>
+                      <span className="lr-pill lr-pill--medium">Sync failed {org.assessment_outcomes.failed_sync}</span>
+                    </div>
+                  </Card>
+                )}
                 <Card glass={false} className="lh-section">
-                  <h2 className="lh-section__title">Assessment outcomes</h2>
+                  <h2 className="lh-section__title">Plans by organizational unit</h2>
+                  {(org.plans_by_department ?? []).length === 0 ? <p className="lh-empty">No learning plans are on file yet.</p> : (
+                    <div className="lr-table-wrap" style={{ marginTop: '0.8rem' }}>
+                      <table className="lr-table">
+                        <thead><tr><th>Unit</th><th>Plans</th><th>Active</th><th>Abandoned</th><th>Hours</th></tr></thead>
+                        <tbody>
+                          {org.plans_by_department!.map((row) => (
+                            <tr key={row.department}><td>{row.department}</td><td>{row.plans}</td><td>{row.active}</td><td>{row.abandoned}</td><td>{row.hours}</td></tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </Card>
+                <Card glass={false} className="lh-section">
+                  <h2 className="lh-section__title">Courses with no plan usage</h2>
                   <div className="lr-pills" style={{ marginTop: '0.8rem' }}>
-                    <span className="lr-pill lr-pill--low">Passed {org.assessment_outcomes.passed}</span>
-                    <span className="lr-pill lr-pill--high">Failed {org.assessment_outcomes.failed}</span>
-                    <span className="lr-pill">Pending sync {org.assessment_outcomes.pending_sync}</span>
-                    <span className="lr-pill lr-pill--sky">Synced {org.assessment_outcomes.synced}</span>
-                    <span className="lr-pill lr-pill--medium">Sync failed {org.assessment_outcomes.failed_sync}</span>
+                    {org.unused_active_courses.length === 0 ? <span className="lr-pill">Every active course is on a plan.</span> : org.unused_active_courses.map((title) => <span key={title} className="lr-pill">{title}</span>)}
                   </div>
                 </Card>
-              )}
-              <Card glass={false} className="lh-section">
-                <h2 className="lh-section__title">Plans by organizational unit</h2>
-                {(org.plans_by_department ?? []).length === 0 ? <p className="lh-empty">No learning plans are on file yet.</p> : (
-                  <div className="lr-table-wrap" style={{ marginTop: '0.8rem' }}>
-                    <table className="lr-table">
-                      <thead><tr><th>Unit</th><th>Plans</th><th>Active</th><th>Abandoned</th><th>Hours</th></tr></thead>
-                      <tbody>
-                        {org.plans_by_department!.map((row) => (
-                          <tr key={row.department}><td>{row.department}</td><td>{row.plans}</td><td>{row.active}</td><td>{row.abandoned}</td><td>{row.hours}</td></tr>
-                        ))}
-                      </tbody>
-                    </table>
               </div>
-                )}
-              </Card>
-              <Card glass={false} className="lh-section">
-                <h2 className="lh-section__title">Courses with no plan usage</h2>
-                <div className="lr-pills" style={{ marginTop: '0.8rem' }}>
-                  {org.unused_active_courses.length === 0 ? <span className="lr-pill">Every active course is on a plan.</span> : org.unused_active_courses.map((title) => <span key={title} className="lr-pill">{title}</span>)}
-          </div>
-              </Card>
-    </div>
             )
           )}
-        </>
-      )}
 
-      <Modal isOpen={Boolean(selectedCourse)} onClose={() => setSelectedCourse(null)} title={selectedCourse?.course_title || 'Course'} maxWidthClass="max-w-xl">
-        {selectedCourse && (
-          <div className="space-y-3 text-sm">
-            <div className="lr-pills">
-              <span className="lr-pill">{selectedCourse.id}</span>
-              <span className="lr-pill">{selectedCourse.difficulty_level}</span>
-              <span className="lr-pill">{selectedCourse.modality}</span>
+        <Modal isOpen={Boolean(selectedCourse)} onClose={() => setSelectedCourse(null)} title={selectedCourse?.course_title || 'Course'} maxWidthClass="max-w-xl">
+          {selectedCourse && (
+            <div className="space-y-3 text-sm">
+              <div className="lr-pills">
+                <span className="lr-pill">{selectedCourse.id}</span>
+                <span className="lr-pill">{selectedCourse.difficulty_level}</span>
+                <span className="lr-pill">{selectedCourse.modality}</span>
+              </div>
+              <p>{selectedCourse.provider} · {selectedCourse.duration_hours} hours · {money(selectedCourse.cost_lkr)}</p>
+              <p><strong>Skills delivered</strong></p>
+              <ul>{selectedCourse.skills.map((skill) => <li key={skill.skill_name}>{skill.skill_name} at level {skill.level_delivered}</li>)}</ul>
+              <p>{selectedCourse.is_mandatory ? 'Mandatory for the mapped roles.' : 'Not a mandatory course.'} {selectedCourse.strategic_priority_flag ? 'Marked as a strategic priority.' : 'Not on the strategic list.'}</p>
+              {selectedCourse.has_assessment ? (
+                <p className="lr-note lr-note--ok">An assessment is available. Official proficiency still changes only after a pass is synchronized.</p>
+              ) : (
+                <p className="lr-note">This course does not currently provide an assessment, so completion alone cannot verify a proficiency change.</p>
+              )}
+              <p className="text-secondary">Browsing the catalogue does not assign this course. Use the action below when it should sit on a skill-gap plan.</p>
+              {(() => {
+                const gap = gaps.find((item) => selectedCourse.skills.some((skill) => skill.skill_name.toLowerCase() === item.skill.toLowerCase() && skill.level_delivered > item.current_level));
+                if (!gap) return <p className="lr-note">This course does not raise an open skill gap for the selected employee.</p>;
+                if (gap.learning_plan_id) {
+                  return <Button disabled={busy === gap.learning_plan_id} onClick={() => act(gap.learning_plan_id!, () => learningRecommendationAPI.addCourseToPlan(gap.learning_plan_id!, selectedCourse.id), `${selectedCourse.course_title} was added to the ${gap.skill} plan.`, true).then(() => setSelectedCourse(null))}>Add to the {gap.skill} plan</Button>;
+                }
+                return <Button disabled={busy === gap.source_gap_reference} onClick={() => act(gap.source_gap_reference, () => learningRecommendationAPI.createPlan(currentEmployee!.id, gap.source_gap_reference, [selectedCourse.id]), `${gap.skill} learning plan is open.`, true).then(() => setSelectedCourse(null))}>Generate a {gap.skill} plan with this course</Button>;
+              })()}
             </div>
-            <p>{selectedCourse.provider} · {selectedCourse.duration_hours} hours · {money(selectedCourse.cost_lkr)}</p>
-            <p><strong>Skills delivered</strong></p>
-            <ul>{selectedCourse.skills.map((skill) => <li key={skill.skill_name}>{skill.skill_name} at level {skill.level_delivered}</li>)}</ul>
-            <p>{selectedCourse.is_mandatory ? 'Mandatory for the mapped roles.' : 'Not a mandatory course.'} {selectedCourse.strategic_priority_flag ? 'Marked as a strategic priority.' : 'Not on the strategic list.'}</p>
-            {selectedCourse.has_assessment ? (
-              <p className="lr-note lr-note--ok">An assessment is available. Official proficiency still changes only after a pass is synchronized.</p>
-            ) : (
-              <p className="lr-note">This course does not currently provide an assessment, so completion alone cannot verify a proficiency change.</p>
+          )}
+        </Modal>
+
+        <Modal isOpen={courseForm.open} onClose={() => setCourseForm((current) => ({ ...current, open: false }))} title="Create a course" maxWidthClass="max-w-xl">
+          <div className="space-y-3 text-sm">
+            <p className="text-secondary">The course stays in the catalogue. Official proficiency does not change when a course is created or completed.</p>
+            <label className="block space-y-1">
+              <span className="font-semibold">Title</span>
+              <input className="lr-field w-full" value={courseForm.title} onChange={(event) => setCourseForm((current) => ({ ...current, title: event.target.value }))} />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="font-semibold">Skill</span>
+                <select className="lr-field w-full" value={courseForm.skill} onChange={(event) => setCourseForm((current) => ({ ...current, skill: event.target.value }))}>
+                  <option value="">Choose a skill</option>
+                  {(courseForm.skill && !knownSkills.some((name) => name.toLowerCase() === courseForm.skill.toLowerCase()) ? [courseForm.skill, ...knownSkills] : knownSkills).map((name) => <option key={name}>{name}</option>)}
+                </select>
+              </label>
+              <label className="block space-y-1">
+                <span className="font-semibold">Level delivered</span>
+                <select className="lr-field w-full" value={courseForm.level} onChange={(event) => setCourseForm((current) => ({ ...current, level: Number(event.target.value) }))}>
+                  {[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>{level}</option>)}
+                </select>
+              </label>
+              <label className="block space-y-1">
+                <span className="font-semibold">Provider</span>
+                <input className="lr-field w-full" value={courseForm.provider} onChange={(event) => setCourseForm((current) => ({ ...current, provider: event.target.value }))} />
+              </label>
+              <label className="block space-y-1">
+                <span className="font-semibold">Modality</span>
+                <select className="lr-field w-full" value={courseForm.modality} onChange={(event) => setCourseForm((current) => ({ ...current, modality: event.target.value }))}>
+                  <option>Self-paced</option>
+                  <option>Instructor-led</option>
+                  <option>Cohort</option>
+                  <option>On-the-job</option>
+                </select>
+              </label>
+              <label className="block space-y-1">
+                <span className="font-semibold">Difficulty</span>
+                <select className="lr-field w-full" value={courseForm.difficulty} onChange={(event) => setCourseForm((current) => ({ ...current, difficulty: event.target.value }))}>
+                  <option>Beginner</option>
+                  <option>Intermediate</option>
+                  <option>Advanced</option>
+                </select>
+              </label>
+              <label className="block space-y-1">
+                <span className="font-semibold">Hours</span>
+                <input className="lr-field w-full" type="number" min={1} max={300} value={courseForm.hours} onChange={(event) => setCourseForm((current) => ({ ...current, hours: event.target.value }))} />
+              </label>
+              <label className="block space-y-1">
+                <span className="font-semibold">Cost (LKR)</span>
+                <input className="lr-field w-full" type="number" min={0} value={courseForm.cost} onChange={(event) => setCourseForm((current) => ({ ...current, cost: event.target.value }))} />
+              </label>
+            </div>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={courseForm.assessment} onChange={(event) => setCourseForm((current) => ({ ...current, assessment: event.target.checked }))} /> Include an assessment</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={courseForm.strategic} onChange={(event) => setCourseForm((current) => ({ ...current, strategic: event.target.checked }))} /> Strategic priority</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={courseForm.mandatory} onChange={(event) => setCourseForm((current) => ({ ...current, mandatory: event.target.checked }))} /> Mandatory</label>
+            {courseForm.mandatory && (
+              <label className="block space-y-1">
+                <span className="font-semibold">Roles (comma separated)</span>
+                <input className="lr-field w-full" value={courseForm.roles} onChange={(event) => setCourseForm((current) => ({ ...current, roles: event.target.value }))} />
+              </label>
             )}
-            <p className="text-secondary">Browsing the catalogue does not assign this course. Use the action below when it should sit on a skill-gap plan.</p>
-            {(() => {
-              const gap = gaps.find((item) => selectedCourse.skills.some((skill) => skill.skill_name.toLowerCase() === item.skill.toLowerCase() && skill.level_delivered > item.current_level));
-              if (!gap) return <p className="lr-note">This course does not raise an open skill gap for the selected employee.</p>;
-              if (gap.learning_plan_id) {
-                return <Button disabled={busy === gap.learning_plan_id} onClick={() => act(gap.learning_plan_id!, () => learningRecommendationAPI.addCourseToPlan(gap.learning_plan_id!, selectedCourse.id), `${selectedCourse.course_title} was added to the ${gap.skill} plan.`, true).then(() => setSelectedCourse(null))}>Add to the {gap.skill} plan</Button>;
-              }
-              return <Button disabled={busy === gap.source_gap_reference} onClick={() => act(gap.source_gap_reference, () => learningRecommendationAPI.createPlan(currentEmployee!.id, gap.source_gap_reference, [selectedCourse.id]), `${gap.skill} learning plan is open.`, true).then(() => setSelectedCourse(null))}>Generate a {gap.skill} plan with this course</Button>;
-            })()}
-        </div>
-        )}
-      </Modal>
-
-      <Modal isOpen={courseForm.open} onClose={() => setCourseForm((current) => ({ ...current, open: false }))} title="Create a course" maxWidthClass="max-w-xl">
-        <div className="space-y-3 text-sm">
-          <p className="text-secondary">The course stays in the catalogue. Official proficiency does not change when a course is created or completed.</p>
-          <label className="block space-y-1">
-            <span className="font-semibold">Title</span>
-            <input className="lr-field w-full" value={courseForm.title} onChange={(event) => setCourseForm((current) => ({ ...current, title: event.target.value }))} />
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block space-y-1">
-              <span className="font-semibold">Skill</span>
-              <select className="lr-field w-full" value={courseForm.skill} onChange={(event) => setCourseForm((current) => ({ ...current, skill: event.target.value }))}>
-                <option value="">Choose a skill</option>
-                {(courseForm.skill && !knownSkills.some((name) => name.toLowerCase() === courseForm.skill.toLowerCase()) ? [courseForm.skill, ...knownSkills] : knownSkills).map((name) => <option key={name}>{name}</option>)}
-              </select>
-            </label>
-            <label className="block space-y-1">
-              <span className="font-semibold">Level delivered</span>
-              <select className="lr-field w-full" value={courseForm.level} onChange={(event) => setCourseForm((current) => ({ ...current, level: Number(event.target.value) }))}>
-                {[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>{level}</option>)}
-              </select>
-            </label>
-            <label className="block space-y-1">
-              <span className="font-semibold">Provider</span>
-              <input className="lr-field w-full" value={courseForm.provider} onChange={(event) => setCourseForm((current) => ({ ...current, provider: event.target.value }))} />
-            </label>
-            <label className="block space-y-1">
-              <span className="font-semibold">Modality</span>
-              <select className="lr-field w-full" value={courseForm.modality} onChange={(event) => setCourseForm((current) => ({ ...current, modality: event.target.value }))}>
-                <option>Self-paced</option>
-                <option>Instructor-led</option>
-                <option>Cohort</option>
-                <option>On-the-job</option>
-              </select>
-            </label>
-            <label className="block space-y-1">
-              <span className="font-semibold">Difficulty</span>
-              <select className="lr-field w-full" value={courseForm.difficulty} onChange={(event) => setCourseForm((current) => ({ ...current, difficulty: event.target.value }))}>
-                <option>Beginner</option>
-                <option>Intermediate</option>
-                <option>Advanced</option>
-              </select>
-            </label>
-            <label className="block space-y-1">
-              <span className="font-semibold">Hours</span>
-              <input className="lr-field w-full" type="number" min={1} max={300} value={courseForm.hours} onChange={(event) => setCourseForm((current) => ({ ...current, hours: event.target.value }))} />
-            </label>
-            <label className="block space-y-1">
-              <span className="font-semibold">Cost (LKR)</span>
-              <input className="lr-field w-full" type="number" min={0} value={courseForm.cost} onChange={(event) => setCourseForm((current) => ({ ...current, cost: event.target.value }))} />
-            </label>
+            {courseForm.sourceGap && !courseForm.planId && (
+              <label className="flex items-center gap-2"><input type="checkbox" checked={courseForm.generatePlan} onChange={(event) => setCourseForm((current) => ({ ...current, generatePlan: event.target.checked }))} /> Generate a learning plan for this gap</label>
+            )}
+            {courseForm.planId && (
+              <label className="flex items-center gap-2"><input type="checkbox" checked={courseForm.addToPlan} onChange={(event) => setCourseForm((current) => ({ ...current, addToPlan: event.target.checked }))} /> Add this course to the open plan</label>
+            )}
+            <Button disabled={busy === 'course-create'} onClick={saveCourse}>Save course</Button>
           </div>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={courseForm.assessment} onChange={(event) => setCourseForm((current) => ({ ...current, assessment: event.target.checked }))} /> Include an assessment</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={courseForm.strategic} onChange={(event) => setCourseForm((current) => ({ ...current, strategic: event.target.checked }))} /> Strategic priority</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={courseForm.mandatory} onChange={(event) => setCourseForm((current) => ({ ...current, mandatory: event.target.checked }))} /> Mandatory</label>
-          {courseForm.mandatory && (
-            <label className="block space-y-1">
-              <span className="font-semibold">Roles (comma separated)</span>
-              <input className="lr-field w-full" value={courseForm.roles} onChange={(event) => setCourseForm((current) => ({ ...current, roles: event.target.value }))} />
-            </label>
-          )}
-          {courseForm.sourceGap && !courseForm.planId && (
-            <label className="flex items-center gap-2"><input type="checkbox" checked={courseForm.generatePlan} onChange={(event) => setCourseForm((current) => ({ ...current, generatePlan: event.target.checked }))} /> Generate a learning plan for this gap</label>
-          )}
-          {courseForm.planId && (
-            <label className="flex items-center gap-2"><input type="checkbox" checked={courseForm.addToPlan} onChange={(event) => setCourseForm((current) => ({ ...current, addToPlan: event.target.checked }))} /> Add this course to the open plan</label>
-          )}
-          <Button disabled={busy === 'course-create'} onClick={saveCourse}>Save course</Button>
-          </div>
-      </Modal>
+        </Modal>
 
-      <Modal isOpen={Boolean(exam)} onClose={() => setExam(null)} title={exam ? `Assessment · ${exam.title}` : 'Assessment'} maxWidthClass="max-w-xl">
-        {exam && (
-          <div className="space-y-4 text-sm">
-            <p className="text-secondary">Pass mark is 70%. Official proficiency stays unchanged until a pass is synchronized.</p>
-            {exam.questions.map((question, index) => (
-              <fieldset key={question.id} className="space-y-2">
-                <legend className="font-semibold">{index + 1}. {question.prompt}</legend>
-                {question.options.map((option, optionIndex) => (
-                  <label key={option} className="flex items-start gap-2">
-                    <input
-                      type="radio"
-                      name={question.id}
-                      checked={choices[index] === optionIndex}
-                      onChange={() => setChoices((current) => current.map((value, choiceIndex) => choiceIndex === index ? optionIndex : value))}
-                    />
-                    <span>{option}</span>
-                  </label>
-                ))}
-              </fieldset>
-            ))}
+        <Modal isOpen={Boolean(exam)} onClose={() => setExam(null)} title={exam ? `Assessment · ${exam.title}` : 'Assessment'} maxWidthClass="max-w-xl">
+          {exam && (
+            <div className="space-y-4 text-sm">
+              <p className="text-secondary">Pass mark is 70%. Official proficiency stays unchanged until a pass is synchronized.</p>
+              {exam.questions.map((question, index) => (
+                <fieldset key={question.id} className="space-y-2">
+                  <legend className="font-semibold">{index + 1}. {question.prompt}</legend>
+                  {question.options.map((option, optionIndex) => (
+                    <label key={option} className="flex items-start gap-2">
+                      <input
+                        type="radio"
+                        name={question.id}
+                        checked={choices[index] === optionIndex}
+                        onChange={() => setChoices((current) => current.map((value, choiceIndex) => choiceIndex === index ? optionIndex : value))}
+                      />
+                      <span>{option}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              ))}
+              <Button
+                disabled={choices.some((choice) => choice < 0) || busy === exam.itemId}
+                onClick={() => {
+                  const itemId = exam.itemId;
+                  act(itemId, () => learningRecommendationAPI.submitAssessment(itemId, choices), 'Assessment recorded from your answers. Official proficiency is still unchanged.').then(() => setExam(null));
+                }}
+              >
+                Submit assessment
+              </Button>
+            </div>
+          )}
+        </Modal>
+
+        <Modal isOpen={Boolean(abandonPlanId)} onClose={() => setAbandonPlanId(null)} title="Abandon this learning plan" maxWidthClass="max-w-md">
+          <div className="space-y-3">
+            <p className="text-sm text-secondary">The plan stays on record. A reason is required, and the plan cannot be reopened.</p>
+            <textarea className="lr-field w-full" rows={3} placeholder="Why is this plan being abandoned?" value={abandonReason} onChange={(event) => setAbandonReason(event.target.value)} />
             <Button
-              disabled={choices.some((choice) => choice < 0) || busy === exam.itemId}
+              variant="danger"
+              disabled={!abandonReason.trim() || busy === abandonPlanId}
               onClick={() => {
-                const itemId = exam.itemId;
-                act(itemId, () => learningRecommendationAPI.submitAssessment(itemId, choices), 'Assessment recorded from your answers. Official proficiency is still unchanged.').then(() => setExam(null));
+                const planId = abandonPlanId!;
+                act(planId, () => learningRecommendationAPI.abandonPlan(planId, abandonReason.trim()), 'Plan abandoned.').then(() => {
+                  setAbandonPlanId(null);
+                  setSelectedPlanId(null);
+                });
               }}
             >
-              Submit assessment
+              Abandon plan
             </Button>
           </div>
-        )}
-      </Modal>
-
-      <Modal isOpen={Boolean(abandonPlanId)} onClose={() => setAbandonPlanId(null)} title="Abandon this learning plan" maxWidthClass="max-w-md">
-        <div className="space-y-3">
-          <p className="text-sm text-secondary">The plan stays on record. A reason is required, and the plan cannot be reopened.</p>
-          <textarea className="lr-field w-full" rows={3} placeholder="Why is this plan being abandoned?" value={abandonReason} onChange={(event) => setAbandonReason(event.target.value)} />
-          <Button
-            variant="danger"
-            disabled={!abandonReason.trim() || busy === abandonPlanId}
-            onClick={() => {
-              const planId = abandonPlanId!;
-              act(planId, () => learningRecommendationAPI.abandonPlan(planId, abandonReason.trim()), 'Plan abandoned.').then(() => {
-                setAbandonPlanId(null);
-                setSelectedPlanId(null);
-              });
-            }}
-          >
-            Abandon plan
-          </Button>
-        </div>
-      </Modal>
+        </Modal>
       </div>
     </EmployeeHubShell>
   );
@@ -1128,14 +1125,14 @@ const PlanDetail: React.FC<{
         <span className="lr-pill lr-pill--sky">{plan.plan_status}</span>
         <span className="lr-pill">Priority {plan.priority_score}</span>
         {plan.abandonment_reason && <span className="lr-pill lr-pill--medium">Reason recorded</span>}
-        </div>
+      </div>
       <h2 className="lh-section__title" style={{ marginTop: '0.6rem' }}>{plan.title}</h2>
       <p className="lh-section__sub">{plan.target_skill_ids.join(', ') || 'Skill plan'} · finish by {plan.target_completion_date} · about {plan.estimated_weeks} {plan.estimated_weeks === 1 ? 'week' : 'weeks'}</p>
       <div className="lr-metric-grid" style={{ marginTop: '1rem' }}>
         <div className="lr-metric"><span>Hours</span><strong>{plan.total_estimated_hours}</strong><em>About {plan.estimated_weeks} {plan.estimated_weeks === 1 ? 'week' : 'weeks'}</em></div>
         <div className="lr-metric"><span>Progress</span><strong>{plan.progress_pct}%</strong></div>
         <div className="lr-metric"><span>Expected gain</span><strong>+{expected}</strong><em>Across the sequenced courses</em></div>
-          </div>
+      </div>
       <div className="lh-progress-bar"><div className="lh-progress-bar__fill" style={{ width: `${plan.progress_pct}%` }} /></div>
       {gap && (
         <div className="mt-4 flex flex-wrap gap-6">
@@ -1173,8 +1170,8 @@ const PlanDetail: React.FC<{
                   )}
                   {assessment?.sfa_sync_status === 'Failed' && (
                     <Button size="sm" disabled={busy === assessment.id} onClick={() => onAct(assessment.id, () => learningRecommendationAPI.retrySync(assessment.id), 'Retry succeeded and the skill record was updated.')}>Retry sync</Button>
-      )}
-    </div>
+                  )}
+                </div>
               </div>
             </li>
           );

@@ -1,4 +1,4 @@
-import { fetchAPI, buildQueryString } from './client';
+import { fetchAPI } from './client';
 
 // ==================== KNOWLEDGE INTELLIGENCE ====================
 

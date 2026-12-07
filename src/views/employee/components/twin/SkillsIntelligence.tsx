@@ -82,7 +82,6 @@ export const SkillsIntelligence: React.FC<SkillsIntelligenceProps> = ({ employee
   const [newName, setNewName] = useState('');
   const [newCategory, setNewCategory] = useState('Technical');
   const [newProf, setNewProf] = useState(6);
-  const [newTarget, setNewTarget] = useState(8);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editProf, setEditProf] = useState(6);

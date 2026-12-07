@@ -1,412 +1,216 @@
 import React from 'react';
-import { TrendingUp, Brain, CheckCircle, Sparkles, Loader2 } from 'lucide-react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/Tabs';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { BarChart3, BookOpen, Sparkles, TrendingUp } from 'lucide-react';
+import { useAnalytics, useSkills } from '../../../../hooks/twin';
+import { SectionCard } from '../../../../components/ui/SectionCard';
+import { ErrorState } from '../../../../components/ui/ErrorState';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 
 interface PersonalAnalyticsProps {
-  analytics: any;
-  personalAnalyticsAI: any;
+  employeeId: string;
 }
 
-const TOOLTIP_STYLE = {
-  borderRadius: '12px',
-  border: '1px solid rgba(226,232,240,0.9)',
-  background: '#ffffff',
-  boxShadow: '0 10px 30px rgba(15,23,42,0.08)',
-  fontSize: '12px',
-  fontWeight: 700,
-};
+interface ProductivityPoint {
+  period?: string;
+  month?: string;
+  score?: number;
+  xp?: number;
+  learning_hours?: number;
+  projects?: number;
+}
 
-export const PersonalAnalytics: React.FC<PersonalAnalyticsProps> = ({ analytics, personalAnalyticsAI }) => {
-  const aiData = personalAnalyticsAI;
-  const loading = !aiData && !analytics;
+interface AIInsightItem {
+  category?: string;
+  title?: string;
+  description?: string;
+  impact?: string;
+}
 
-  const productivityData = aiData?.productivity_trends?.map((t: any) => ({
-    day: t.period,
-    score: t.score,
-  })) || analytics?.productivity || [];
+export const PersonalAnalytics: React.FC<PersonalAnalyticsProps> = ({ employeeId }) => {
+  const { analyticsQuery, aiInsightsQuery } = useAnalytics(employeeId);
+  const { skillsQuery } = useSkills(employeeId);
 
-  const insights = aiData?.insights || [];
-  const recommendations = Array.isArray(aiData?.recommendations) ? aiData.recommendations : [];
-  const overallScore = aiData?.overall_score || analytics?.overall_score || 0;
-
-  const getImpactColor = (impact: string) => {
-    switch (impact.toLowerCase()) {
-      case 'high': return '#ef4444';
-      case 'medium': return '#f59e0b';
-      case 'low': return '#10b981';
-      default: return '#64748b';
-    }
-  };
-
-  const getImpactBorder = (impact: string) => {
-    switch (impact.toLowerCase()) {
-      case 'high': return '#ef4444';
-      case 'medium': return '#f59e0b';
-      case 'low': return '#10b981';
-      default: return '#64748b';
-    }
-  };
-
-  const getCategoryIcon = (category: string) => {
-    switch (category.toLowerCase()) {
-      case 'productivity': return <TrendingUp size={14} />;
-      case 'skills': return <Brain size={14} />;
-      case 'projects': return <CheckCircle size={14} />;
-      default: return <Sparkles size={14} />;
-    }
-  };
-
-  if (loading) {
+  if (analyticsQuery.isLoading) {
     return (
-      <div style={{
-        background: 'rgba(255,255,255,0.04)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        borderRadius: '24px',
-        padding: '1.75rem',
-        backdropFilter: 'blur(20px)',
-        minHeight: '400px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="animate-spin" size={32} style={{ color: '#a78bfa' }} />
-          <p style={{ fontSize: '12px', color: '#94a3b8', fontWeight: 600 }}>Generating AI Analytics...</p>
-        </div>
+      <div className="space-y-4" aria-busy="true">
+        <div className="h-56 rounded-2xl bg-slate-200/70 animate-pulse" />
+        <div className="h-44 rounded-2xl bg-slate-200/60 animate-pulse" />
       </div>
     );
   }
 
+  if (analyticsQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load personal analytics"
+        message={
+          analyticsQuery.error instanceof Error ? analyticsQuery.error.message : 'Request failed.'
+        }
+        onRetry={() => analyticsQuery.refetch()}
+      />
+    );
+  }
+
+  const rawAnalytics = (analyticsQuery.data ?? {}) as {
+    productivity?: ProductivityPoint[];
+    xp_trend?: ProductivityPoint[];
+    learning_hours?: ProductivityPoint[];
+  };
+  const productivityData = (rawAnalytics.productivity ?? rawAnalytics.xp_trend ?? []).map((p, i) => ({
+    label: p.period || p.month || `P${i + 1}`,
+    score: Number(p.score ?? p.xp ?? 0),
+    hours: Number(p.learning_hours ?? 0),
+  }));
+
+  const skillBars = (skillsQuery.data ?? [])
+    .slice()
+    .sort((a, b) => b.proficiency - a.proficiency)
+    .slice(0, 8)
+    .map((s) => ({
+      name: s.name.length > 14 ? `${s.name.slice(0, 12)}…` : s.name,
+      proficiency: s.proficiency,
+    }));
+
+  const aiData = (aiInsightsQuery.data ?? {}) as {
+    summary?: string;
+    insights?: AIInsightItem[];
+    sources_used?: string[];
+  };
+  const insights = aiData.insights ?? [];
+
   return (
-    <div>
-      <div className="flex items-center justify-end mb-5">
-        <div style={{
-          background: 'linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%)',
-          padding: '8px 16px',
-          borderRadius: '12px',
-          color: 'white',
-          fontWeight: 800,
-          fontSize: '14px',
-        }}>
-          {overallScore}/100
-        </div>
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <SectionCard
+          title="Productivity & XP Trajectory"
+          subtitle="Performance & learning momentum across recent periods"
+          icon={<TrendingUp size={18} />}
+        >
+          {productivityData.length === 0 ? (
+            <EmptyState
+              title="Not enough trend data yet"
+              description="Complete check-ins, learning modules, and projects to populate your trend line."
+            />
+          ) : (
+            <div className="h-60 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={productivityData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <Tooltip />
+                  <Area
+                    type="monotone"
+                    dataKey="score"
+                    stroke="#2563eb"
+                    fill="#3b82f6"
+                    fillOpacity={0.15}
+                    strokeWidth={2}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </SectionCard>
+
+        <SectionCard
+          title="Top Skills Profile (1–10)"
+          subtitle="Current verified & self-reported proficiency across your core capabilities"
+          icon={<BarChart3 size={18} />}
+        >
+          {skillBars.length === 0 ? (
+            <EmptyState
+              title="No skills to chart"
+              description="Add skills in Skill DNA or upload a document in Knowledge."
+            />
+          ) : (
+            <div className="h-60 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={skillBars} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <YAxis domain={[0, 10]} tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <Tooltip />
+                  <Bar dataKey="proficiency" fill="#10b981" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </SectionCard>
       </div>
 
-      {/* AI Insights */}
-      {insights.length > 0 && (
-        <div className="mb-6">
-          <h4 style={{
-            fontSize: '12px', fontWeight: 900, textTransform: 'uppercase',
-            letterSpacing: '0.12em', color: '#0f172a', marginBottom: '16px',
-            display: 'flex', alignItems: 'center', gap: '8px',
-          }}>
-            <div style={{
-              width: '24px', height: '24px',
-              borderRadius: '6px',
-              background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <Brain size={12} style={{ color: 'white' }} />
-            </div>
-            AI-Generated Insights
-          </h4>
-          <div className="flex flex-col gap-4">
-            {insights.map((insight: any, idx: number) => (
-              <div
-                key={idx}
-                style={{
-                  background: '#f8fafc',
-                  border: `2px solid ${getImpactBorder(insight.impact)}`,
-                  borderRadius: '16px',
-                  padding: '16px 20px',
-                  display: 'flex',
-                  gap: '16px',
-                  transition: 'all 0.3s ease',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                }}
-              >
-                <div style={{
-                  width: '48px', height: '48px',
-                  borderRadius: '12px',
-                  background: getImpactColor(insight.impact),
-                  color: 'white',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}>
-                  {getCategoryIcon(insight.category)}
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
-                    <span style={{
-                      fontSize: '14px', fontWeight: 900, color: '#1e293b',
-                      letterSpacing: '-0.02em',
-                    }}>
-                      {insight.title}
-                    </span>
-                    <span style={{
-                      fontSize: '10px', fontWeight: 800, textTransform: 'uppercase',
-                      padding: '4px 12px', borderRadius: '20px',
-                      color: 'white',
-                      background: getImpactColor(insight.impact),
-                    }}>
-                      {insight.impact} Impact
-                    </span>
-                  </div>
-                  <p style={{ fontSize: '13px', color: '#475569', lineHeight: 1.6, fontWeight: 500 }}>
-                    {insight.description}
-                  </p>
-                  {insight.actionable && (
-                    <div style={{
-                      marginTop: '12px',
-                      padding: '8px 12px',
-                      borderRadius: '8px',
-                      background: 'rgba(255,255,255,0.1)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                    }}>
-                      <CheckCircle size={14} style={{ color: '#10b981' }} />
-                      <span style={{ fontSize: '11px', color: '#10b981', fontWeight: 700 }}>
-                        Actionable Insight
+      <SectionCard
+        title="AI Twin Insights"
+        subtitle="Grounded analysis with explicit data sources"
+        icon={<Sparkles size={18} />}
+      >
+        {aiInsightsQuery.isLoading ? (
+          <div className="h-24 rounded-xl bg-slate-100 animate-pulse" />
+        ) : aiInsightsQuery.isError ? (
+          <ErrorState
+            compact
+            message={
+              aiInsightsQuery.error instanceof Error
+                ? aiInsightsQuery.error.message
+                : 'Could not generate AI insights.'
+            }
+            onRetry={() => aiInsightsQuery.refetch()}
+          />
+        ) : insights.length === 0 && !aiData.summary ? (
+          <EmptyState
+            title="No AI insights generated yet"
+            description="Add skills, projects, or documents to unlock personalized twin insights."
+          />
+        ) : (
+          <div className="space-y-3">
+            {aiData.summary && (
+              <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+                {aiData.summary}
+              </p>
+            )}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {insights.map((ins, idx) => (
+                <div
+                  key={`${ins.title ?? 'ins'}-${idx}`}
+                  className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-900">{ins.title || ins.category || 'Insight'}</span>
+                    {ins.impact && (
+                      <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold">
+                        {ins.impact}
                       </span>
-                    </div>
-                  )}
+                    )}
+                  </div>
+                  <p className="text-slate-600 leading-relaxed">{ins.description}</p>
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Recommendations */}
-      {recommendations.length > 0 && (
-        <div className="mb-6">
-          <h4 style={{
-            fontSize: '12px', fontWeight: 900, textTransform: 'uppercase',
-            letterSpacing: '0.12em', color: '#0f172a', marginBottom: '16px',
-            display: 'flex', alignItems: 'center', gap: '8px',
-          }}>
-            <div style={{
-              width: '24px', height: '24px',
-              borderRadius: '6px',
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <Sparkles size={12} style={{ color: 'white' }} />
+              ))}
             </div>
-            AI Recommendations
-          </h4>
-          <div className="flex flex-col gap-3">
-            {recommendations.map((rec: string, idx: number) => (
-              <div
-                key={idx}
-                style={{
-                  background: '#f8fafc',
-                  border: '2px solid #10b981',
-                  borderRadius: '12px',
-                  padding: '14px 18px',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '12px',
-                  transition: 'all 0.3s ease',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                }}
-              >
-                <div style={{
-                  width: '32px', height: '32px',
-                  borderRadius: '8px',
-                  background: '#10b981',
-                  color: 'white',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}>
-                  <CheckCircle size={16} />
-                </div>
-                <span style={{ fontSize: '13px', color: '#1e293b', fontWeight: 600, lineHeight: 1.5 }}>
-                  {rec}
+            <div className="flex items-center gap-2 flex-wrap pt-1 text-[11px] text-slate-500">
+              <BookOpen size={12} />
+              <span>Sources used:</span>
+              {(aiData.sources_used && aiData.sources_used.length > 0
+                ? aiData.sources_used
+                : ['Skills', 'Projects', 'Knowledge Sources']
+              ).map((src) => (
+                <span key={src} className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
+                  {src}
                 </span>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
-      )}
-
-      <Tabs defaultValue="productivity" className="w-full">
-        <TabsList
-          className="grid w-full grid-cols-2 mb-5 p-1 rounded-xl"
-          style={{ background: 'rgba(255,255,255,0.05)' }}
-        >
-          <TabsTrigger
-            value="productivity"
-            className="rounded-lg text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-slate-900 transition-all"
-            style={{ color: '#94a3b8' }}
-          >
-            Productivity
-          </TabsTrigger>
-          <TabsTrigger
-            value="skills"
-            className="rounded-lg text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-slate-900 transition-all"
-            style={{ color: '#94a3b8' }}
-          >
-            Skill Evolution
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent
-          value="productivity"
-          className="m-0 rounded-xl"
-          style={{
-            height: '280px',
-            background: 'rgba(255,255,255,0.02)',
-            border: '1px solid rgba(255,255,255,0.05)',
-            padding: '16px',
-            borderRadius: '16px',
-          }}
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={productivityData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-              <defs>
-                <linearGradient id="prodGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#7c3aed" stopOpacity={0.35} />
-                  <stop offset="100%" stopColor="#7c3aed" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.25)" />
-              <XAxis dataKey="day" tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
-              <Tooltip
-                contentStyle={TOOLTIP_STYLE}
-                itemStyle={{ color: '#7c3aed', fontWeight: 900 }}
-                labelStyle={{ color: '#0f172a' }}
-              />
-              <Area
-                type="monotone"
-                dataKey="score"
-                stroke="#a78bfa"
-                strokeWidth={2.5}
-                fillOpacity={1}
-                fill="url(#prodGrad)"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </TabsContent>
-
-        <TabsContent
-          value="skills"
-          className="m-0"
-          style={{
-            height: 'auto',
-            background: 'rgba(255,255,255,0.02)',
-            border: '1px solid rgba(255,255,255,0.05)',
-            padding: '20px',
-            borderRadius: '16px',
-          }}
-        >
-          <div className="flex flex-col gap-4">
-            {aiData?.skill_growth?.map((skill: any, idx: number) => {
-              const currentPct = skill.current_level <= 10 ? skill.current_level * 10 : skill.current_level;
-              const targetPct = skill.target_level <= 10 ? skill.target_level * 10 : skill.target_level;
-              return (
-              <div
-                key={skill.skill_name}
-                style={{
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  borderRadius: '12px',
-                  padding: '16px 20px',
-                }}
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <div style={{
-                      width: '48px', height: '48px',
-                      borderRadius: '12px',
-                      background: ['#3b82f6', '#8b5cf6', '#f59e0b', '#10b981', '#ef4444', '#06b6d4'][idx % 6],
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: '#ffffff', fontWeight: 800, fontSize: '14px',
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-                    }}>
-                      {skill.skill_name.substring(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <span style={{ fontSize: '15px', fontWeight: 900, color: '#1e293b', display: 'block', letterSpacing: '-0.02em' }}>
-                        {skill.skill_name}
-                      </span>
-                      <span style={{ fontSize: '12px', color: '#475569', fontWeight: 600 }}>
-                        {skill.category}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span style={{
-                      fontSize: '10px', fontWeight: 800, textTransform: 'uppercase',
-                      padding: '6px 12px', borderRadius: '16px',
-                      color: '#ffffff',
-                      background: skill.trajectory === 'Rising' ? '#10b981' : skill.trajectory === 'Declining' ? '#ef4444' : '#64748b',
-                    }}>
-                      {skill.trajectory}
-                    </span>
-                    <span style={{ fontSize: '24px', fontWeight: 900, color: '#1e293b' }}>
-                      {currentPct}%
-                    </span>
-                  </div>
-                </div>
-                
-                {/* Progress Bar */}
-                <div className="mb-3">
-                  <div style={{
-                    height: '16px',
-                    background: '#e2e8f0',
-                    borderRadius: '8px',
-                    overflow: 'hidden',
-                    position: 'relative',
-                    border: '2px solid #cbd5e1',
-                  }}>
-                    <div style={{
-                      position: 'absolute',
-                      top: 0,
-                      bottom: 0,
-                      width: '3px',
-                      background: '#1e293b',
-                      left: `${targetPct}%`,
-                      zIndex: 2,
-                    }} />
-                    <div style={{
-                      height: '100%',
-                      width: `${currentPct}%`,
-                      background: ['#3b82f6', '#8b5cf6', '#f59e0b', '#10b981', '#ef4444', '#06b6d4'][idx % 6],
-                      borderRadius: '8px',
-                      transition: 'width 0.5s ease',
-                    }} />
-                  </div>
-                </div>
-                
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-6">
-                    <div style={{ fontSize: '12px', color: '#475569', fontWeight: 600 }}>
-                      Target: <span style={{ color: '#1e293b', fontWeight: 800 }}>{targetPct}%</span>
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#475569', fontWeight: 600 }}>
-                      Growth: <span style={{ color: skill.growth_rate > 0 ? '#10b981' : '#ef4444', fontWeight: 800 }}>{skill.growth_rate > 0 ? '+' : ''}{skill.growth_rate}%</span>
-                    </div>
-                  </div>
-                  {skill.recent_projects && skill.recent_projects.length > 0 && (
-                    <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
-                      Used in: <span style={{ color: '#1e293b' }}>{skill.recent_projects.slice(0, 2).join(', ')}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-            })}
-          </div>
-        </TabsContent>
-      </Tabs>
+        )}
+      </SectionCard>
     </div>
   );
 };
