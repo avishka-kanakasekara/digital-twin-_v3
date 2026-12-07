@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.database import Client
-from app.services.career_coach import ROLE_SKILL_LIBRARY, _normalize_skill_level, _role_family
+from app.services.career.roles import ROLE_SKILL_LIBRARY, _normalize_skill_level, _role_family
 
 RESEARCH_TIMEOUT_S = 120.0
 MIN_REQUIREMENTS = 4

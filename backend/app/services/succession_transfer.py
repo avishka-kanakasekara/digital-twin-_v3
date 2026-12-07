@@ -8,7 +8,7 @@ from fastapi import HTTPException
 
 from app.services import succession as sx
 from app.services.authorization import access_role, settings_enforce
-from app.services.career_coach import _match_requirement_level
+from app.services.career.roles import _match_requirement_level
 from app.services.gamification_engine import award_xp
 
 

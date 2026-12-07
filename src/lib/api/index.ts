@@ -16,7 +16,7 @@ import { skillsAPI } from './skills';
 import { twinAPI } from './twin';
 import { gamificationAPI } from './gamification';
 import { learningAPI, learningRecommendationAPI } from './learning';
-import { careerAPI, careerCoachAPI } from './career';
+import { careerCoachAPI } from './career';
 import { knowledgeAPI } from './knowledge';
 import { organizationAPI, teamBuilderAPI, departmentsAPI, workforceAPI } from './organization';
 import { successionAPI, transferAPI } from './succession';
@@ -29,7 +29,6 @@ export default {
   gamification: gamificationAPI,
   learning: learningAPI,
   learningRecommendation: learningRecommendationAPI,
-  career: careerAPI,
   careerCoach: careerCoachAPI,
   organization: organizationAPI,
   teamBuilder: teamBuilderAPI,

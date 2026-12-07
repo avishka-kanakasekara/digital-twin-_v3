@@ -1,4 +1,4 @@
-import { fetchAPI, buildQueryString, CAREER_AI_TIMEOUT_MS } from './client';
+import { fetchAPI, buildQueryString } from './client';
 
 // ==================== CAREER ====================
 
@@ -161,86 +161,6 @@ export interface CareerAnalysis {
   steps_total?: number;
   xp_total: number;
 }
-
-export const careerAPI = {
-  getGoal: (employeeId: string) =>
-    fetchAPI<CareerGoal>(`/api/career/${employeeId}/goal`, { timeoutMs: CAREER_AI_TIMEOUT_MS }),
-
-  setGoal: (employeeId: string, data: {
-    target_role: string;
-    timeline?: string;
-    focus_area?: string;
-    target_industry?: string;
-    visible_to_manager?: boolean;
-  }) =>
-    fetchAPI<CareerGoal>(`/api/career/${employeeId}/goal`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-      timeoutMs: CAREER_AI_TIMEOUT_MS,
-    }),
-
-  getAnalysis: (employeeId: string, refresh = false) =>
-    fetchAPI<CareerAnalysis>(`/api/career/${employeeId}/analysis${refresh ? '?refresh=true' : ''}`, { timeoutMs: CAREER_AI_TIMEOUT_MS }),
-
-  chat: (employeeId: string, message: string, history: any[] = []) =>
-    fetchAPI<{ response: string; grounding_points: string[] }>(`/api/career/${employeeId}/chat`, {
-      method: 'POST',
-      body: JSON.stringify({ message, history }),
-      timeoutMs: CAREER_AI_TIMEOUT_MS,
-    }),
-
-  updateRoadmapStep: (stepId: string, status: string, evidenceId?: string) =>
-    fetchAPI<{ id: string; status: string; analysis: CareerAnalysis }>(`/api/career/roadmap/${stepId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status, evidence_id: evidenceId || null }),
-      timeoutMs: CAREER_AI_TIMEOUT_MS,
-    }),
-
-  submitEvidence: (
-    employeeId: string,
-    data: {
-      skill_gap_id?: string;
-      roadmap_step_id?: string;
-      evidence_type: string;
-      description?: string;
-      file?: File | null;
-    }
-  ) => {
-    const form = new FormData();
-    if (data.skill_gap_id) form.append('skill_gap_id', data.skill_gap_id);
-    if (data.roadmap_step_id) form.append('roadmap_step_id', data.roadmap_step_id);
-    form.append('evidence_type', data.evidence_type);
-    if (data.description) form.append('description', data.description);
-    if (data.file) form.append('file', data.file);
-    return fetchAPI<CareerEvidenceSubmission>(`/api/career/${employeeId}/evidence`, {
-      method: 'POST',
-      body: form,
-      timeoutMs: 60000,
-    });
-  },
-
-  getInternalRoles: (employeeId: string) =>
-    fetchAPI<CareerInternalRole[]>(`/api/career/${employeeId}/internal-roles`),
-
-  getMentors: (employeeId: string) =>
-    fetchAPI<CareerMentorMatch[]>(`/api/career/${employeeId}/mentors`),
-
-  requestMentorIntro: (employeeId: string, mentorId: string) =>
-    fetchAPI<{ status: string; mentor_match: CareerMentorMatch }>(`/api/career/${employeeId}/mentors/${mentorId}/request-intro`, {
-      method: 'POST',
-    }),
-
-  updateVisibility: (employeeId: string, visible_to_manager: boolean) =>
-    fetchAPI<CareerGoal>(`/api/career/${employeeId}/visibility`, {
-      method: 'PATCH',
-      body: JSON.stringify({ visible_to_manager }),
-    }),
-
-  scanStallFlags: (days = 14) =>
-    fetchAPI<{ scanned_goals: number; flagged_goals: number; resolved_goals: number; flags: CareerStallFlag[] }>(`/api/career/stall-flags/scan?days=${days}`, {
-      method: 'POST',
-    }),
-};
 
 // ==================== CAREER COACH PLAN ====================
 

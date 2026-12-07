@@ -201,6 +201,17 @@ def _recompute_gaps_handler(sb: Client, employee_id: str, payload: dict[str, Any
         pass
 
 
+def _advance_career_steps_handler(sb: Client, employee_id: str, payload: dict[str, Any]) -> None:
+    try:
+        from app.services.career.roadmap import advance_linked_steps_for_learning
+
+        item_id = str(payload.get("source_id") or "")
+        if item_id:
+            advance_linked_steps_for_learning(sb, employee_id, item_id)
+    except Exception:
+        pass
+
+
 def register_default_handlers() -> None:
     global _DEFAULTS_REGISTERED
     if _DEFAULTS_REGISTERED:
@@ -208,10 +219,12 @@ def register_default_handlers() -> None:
     _DEFAULTS_REGISTERED = True
 
     subscribe("plan_item.completed", _xp_handler_for("plan_item", 30, "Completed learning item", "learning", "📚"))
+    subscribe("plan_item.completed", _advance_career_steps_handler)
     subscribe("assessment.passed", _xp_handler_for("assessment", 60, "Passed skill assessment", "learning", "🎓"))
     subscribe("milestone.completed", _xp_handler_for("milestone", 50, "Completed career milestone", "career", "🎯"))
     subscribe("challenge.approved", _xp_handler_for("challenge", 75, "Challenge approved", "challenge", "🏆"))
     subscribe("project.completed", _xp_handler_for("project", 80, "Completed project", "project", "🚀"))
+    subscribe("project.completed", _recompute_gaps_handler)
     subscribe("document.processed", _xp_handler_for("document", 25, "Enriched twin knowledge", "knowledge", "📄"))
     subscribe("recognition.received", _recognition_xp_handler)
 

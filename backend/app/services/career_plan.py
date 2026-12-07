@@ -22,15 +22,17 @@ from fastapi import HTTPException
 
 from app.database import Client
 from app.services.career_market import role_profile
-from app.services.career_coach import (
+from app.services.career.roles import (
     ROLE_SUGGESTIONS,
-    _build_internal_role_matches,
     _match_requirement_level,
     _role_family,
-    award_career_xp,
+)
+from app.services.career.gaps import (
     goal_requirement_rows,
     sync_goal_gaps,
 )
+from app.services.career.opportunities import _build_internal_role_matches
+from app.services.career.evidence import award_career_xp
 
 HOURS_PER_LEVEL = 20
 PHASES = ("learn", "apply", "prove")

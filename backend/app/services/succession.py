@@ -28,7 +28,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from app.database import Client
-from app.services.career_coach import _match_requirement_level, _normalize_skill_level, _role_family
+from app.services.career.roles import _match_requirement_level, _normalize_skill_level, _role_family
 
 MAX_CANDIDATES = 5
 HOURS_PER_LEVEL = 20

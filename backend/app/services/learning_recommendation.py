@@ -620,7 +620,7 @@ def list_skill_gaps(db: Client, employee_id: str) -> list[dict[str, Any]]:
     career_gaps: list[dict] = []
     goal_locked = False
     try:
-        from app.services.career_coach import requirement_gaps_for_employee
+        from app.services.career.gaps import requirement_gaps_for_employee
 
         requirement_gaps = requirement_gaps_for_employee(db, employee_id)
         if requirement_gaps is not None:

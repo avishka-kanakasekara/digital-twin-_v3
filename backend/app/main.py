@@ -25,7 +25,6 @@ from app.routers import (
     gamification,
     learning,
     learning_recommendation,
-    career,
     career_coach_plan,
     organization,
     departments,
@@ -145,7 +144,6 @@ app.include_router(employees.router)
 app.include_router(gamification.router)
 app.include_router(learning.router)
 app.include_router(learning_recommendation.router)
-app.include_router(career.router)
 app.include_router(career_coach_plan.router)
 app.include_router(organization.router)
 app.include_router(departments.router)
