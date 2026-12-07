@@ -35,6 +35,7 @@ import {
 
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
+import { EmployeeHubShell } from './components/EmployeeHubShell';
 import { useEmployee } from '../../contexts/EmployeeContext';
 import {
   careerCoachAPI,
@@ -656,18 +657,46 @@ export const CareerCoach: React.FC = () => {
     );
   }
 
-  const header = (
-    <header className="cc-head">
-      <div>
-        <p className="cc-eyebrow">Career Coach</p>
-        <h1>{plan.goal ? `Your path to ${plan.goal.target_role}` : 'Where do you want to go next?'}</h1>
-        <p className="cc-muted">
-          {plan.goal
-            ? `From ${plan.employee.role || 'your current role'} · started ${fmtDate(plan.settings?.started_at)} · target ${fmtDate(plan.settings?.target_date)}`
-            : 'Choose a role. Your coach compares it with your profile and turns the difference into a dated, weekly plan.'}
-        </p>
-      </div>
-      {plan.goal && (
+  if (!plan.goal) {
+    return (
+      <EmployeeHubShell
+        kicker="Career Coach"
+        title="Where do you want to go next?"
+        subtitle="Choose a role. Your coach compares it with your profile and turns the difference into a dated, weekly plan."
+        accent="#6366f1"
+        accent2="#8b5cf6"
+        error={error}
+        onRetry={load}
+      >
+        <div className="career-coach">
+          <section className="cc-card">
+            <GoalSetup
+              employeeId={employeeId}
+              roles={plan.role_options}
+              busy={busy}
+              onSubmit={(data) => run(() => careerCoachAPI.setGoal(employeeId, data), 'Your plan is ready.')}
+            />
+          </section>
+        </div>
+      </EmployeeHubShell>
+    );
+  }
+
+  const readiness = plan.readiness!;
+  const timeline = plan.timeline!;
+  const settings = plan.settings!;
+  const momentum = plan.momentum!;
+  const pace = PACE_META[timeline.pace];
+  const fourWeekPct = momentum.planned_last_4_weeks ? Math.min(100, Math.round((100 * momentum.hours_last_4_weeks) / momentum.planned_last_4_weeks)) : 0;
+
+  return (
+    <EmployeeHubShell
+      kicker="Career Coach"
+      title={`Your path to ${plan.goal.target_role}`}
+      subtitle={`From ${plan.employee.role || 'your current role'} · started ${fmtDate(plan.settings?.started_at)} · target ${fmtDate(plan.settings?.target_date)}`}
+      accent="#6366f1"
+      accent2="#8b5cf6"
+      actions={
         <div className="cc-head__actions">
           <Button
             variant="ghost"
@@ -682,37 +711,11 @@ export const CareerCoach: React.FC = () => {
             <Target size={14} className="mr-1" /> Change goal
           </Button>
         </div>
-      )}
-    </header>
-  );
-
-  if (!plan.goal) {
-    return (
+      }
+      error={error}
+      onRetry={load}
+    >
       <div className="career-coach">
-        {header}
-        {error && <div className="cc-alert">{error}</div>}
-        <section className="cc-card">
-          <GoalSetup
-            employeeId={employeeId}
-            roles={plan.role_options}
-            busy={busy}
-            onSubmit={(data) => run(() => careerCoachAPI.setGoal(employeeId, data), 'Your plan is ready.')}
-          />
-        </section>
-      </div>
-    );
-  }
-
-  const readiness = plan.readiness!;
-  const timeline = plan.timeline!;
-  const settings = plan.settings!;
-  const momentum = plan.momentum!;
-  const pace = PACE_META[timeline.pace];
-  const fourWeekPct = momentum.planned_last_4_weeks ? Math.min(100, Math.round((100 * momentum.hours_last_4_weeks) / momentum.planned_last_4_weeks)) : 0;
-
-  return (
-    <div className="career-coach">
-      {header}
       {error && (
         <div className="cc-alert">
           <AlertCircle size={16} /> {error}
@@ -1211,7 +1214,8 @@ export const CareerCoach: React.FC = () => {
           </div>
         </form>
       </Modal>
-    </div>
+      </div>
+    </EmployeeHubShell>
   );
 };
 

@@ -8,6 +8,7 @@ import { useEmployee } from '../../contexts/EmployeeContext';
 import { Card } from '../../components/Card';
 import { Modal } from '../../components/Modal';
 import { Button } from '../../components/Button';
+import { EmployeeHubShell } from './components/EmployeeHubShell';
 import { GamificationRecommendations } from './GamificationRecommendations';
 import { GamificationMomentum } from './GamificationMomentum';
 import { GamificationChallengeBuilder } from './GamificationChallengeBuilder';
@@ -1305,13 +1306,15 @@ export const GamificationHub: React.FC = () => {
   ];
 
   return (
-    <div className="gamification-hub">
-      <header className="gh-page-head">
-        <div>
-          <h1 className="gh-page-head__title">Gamification Hub</h1>
-          <p className="gh-page-head__sub">Level up your career, compete with peers, and redeem rewards for your progress.</p>
-        </div>
-        <div className="gh-tabs-wrap">
+    <EmployeeHubShell
+      kicker="Gamification Hub"
+      title="Gamification Hub"
+      subtitle="Level up your career, compete with peers, and redeem rewards for your progress."
+      accent="#f59e0b"
+      accent2="#ec4899"
+    >
+      <div className="gamification-hub">
+        <div className="gh-tabs-wrap mb-4">
           <div className="gh-tabs" role="tablist">
             {TABS.map(tab => (
               <button
@@ -1327,7 +1330,6 @@ export const GamificationHub: React.FC = () => {
             ))}
           </div>
         </div>
-      </header>
 
       <XPProgressBar />
 
@@ -1434,6 +1436,7 @@ export const GamificationHub: React.FC = () => {
           onProgressUpdate={bumpRefresh}
         />
       )}
-    </div>
+      </div>
+    </EmployeeHubShell>
   );
 };

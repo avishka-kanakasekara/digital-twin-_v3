@@ -16,6 +16,7 @@ import {
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Modal } from '../../components/Modal';
+import { EmployeeHubShell } from './components/EmployeeHubShell';
 import { useEmployee } from '../../contexts/EmployeeContext';
 import {
   learningRecommendationAPI,
@@ -580,25 +581,23 @@ export const LearningHub: React.FC = () => {
     .at(-1);
 
   return (
-    <div className="learning-hub">
-      {toast && createPortal(<div className={`lr-toast lr-toast--${toast.type}`}>{toast.message}</div>, document.body)}
+    <EmployeeHubShell
+      kicker="Learning Recommendation"
+      title="Learning Hub"
+      subtitle={
+        currentEmployee
+          ? `${currentEmployee.full_name} · ${currentEmployee.role}. Choose courses for a skill gap, then generate that plan.`
+          : 'Choose the courses for a skill gap, then generate that plan.'
+      }
+      accent="#10b981"
+      accent2="#0ea5e9"
+      loading={loading}
+      error={error}
+      onRetry={() => load(true)}
+    >
+      <div className="learning-hub">
+        {toast && createPortal(<div className={`lr-toast lr-toast--${toast.type}`}>{toast.message}</div>, document.body)}
 
-      <div className="lh-page-head">
-        <div>
-          <h1 className="lh-page-head__title">Learning Recommendation</h1>
-          <p className="lh-page-head__sub">
-            {currentEmployee ? `${currentEmployee.full_name} · ${currentEmployee.role}` : 'Select an employee.'} Choose the courses for a skill gap, then generate that plan. Official proficiency changes only after a passed assessment is synchronized.
-          </p>
-        </div>
-      </div>
-
-      {error && (
-        <div className="lr-note lr-note--bad"><AlertCircle size={14} className="inline mr-1" />{error}</div>
-      )}
-
-      {loading ? (
-        <div className="lh-hero"><div className="lh-hero__inner"><Loader2 className="animate-spin" size={18} /> Reading skill gaps, plans, and the course catalogue…</div></div>
-      ) : (
         <>
           <section className="lh-hero">
             <div className="lh-hero__glow lh-hero__glow--tr" />
@@ -1105,7 +1104,8 @@ export const LearningHub: React.FC = () => {
           </Button>
         </div>
       </Modal>
-    </div>
+      </div>
+    </EmployeeHubShell>
   );
 };
 
