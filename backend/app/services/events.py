@@ -219,9 +219,7 @@ def _capped_learning_xp(source_type: str, amount: int, reason_prefix: str, categ
         source_id = str(payload.get("source_id") or payload.get("id") or "")
         if not source_id:
             return
-        today_start = datetime.combine(datetime.now(timezone.utc).date(), datetime.min.time()).replace(
-            tzinfo=timezone.utc
-        ).isoformat()
+        today_start = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         recent = (
             sb.table("xp_transactions")
             .select("id")

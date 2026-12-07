@@ -157,50 +157,50 @@ def course_detail(course_id: str):
 
 
 @router.get("/{employee_id}/skill-gaps")
-def skill_gaps(employee_id: str):
+def skill_gaps(employee_id: str, viewer: dict | None = Depends(get_optional_employee)):
     db = get_db()
-    _allow(employee_id)
+    _allow(employee_id, viewer)
     _employee(db, employee_id)
     return {"gaps": list_skill_gaps(db, employee_id)}
 
 
 @router.post("/{employee_id}/plans")
-def create_plan(employee_id: str, body: PlanCreate):
+def create_plan(employee_id: str, body: PlanCreate, viewer: dict | None = Depends(get_optional_employee)):
     db = get_db()
-    _allow(employee_id)
+    _allow(employee_id, viewer)
     _employee(db, employee_id)
     return generate_plan(db, employee_id, body.source_gap_reference, body.course_ids or None)
 
 
 @router.get("/{employee_id}/plans")
-def plans(employee_id: str):
+def plans(employee_id: str, viewer: dict | None = Depends(get_optional_employee)):
     db = get_db()
-    _allow(employee_id)
+    _allow(employee_id, viewer)
     _employee(db, employee_id)
     return {"plans": list_plans(db, employee_id)}
 
 
 @router.get("/plans/{plan_id}")
-def plan_detail(plan_id: str):
+def plan_detail(plan_id: str, viewer: dict | None = Depends(get_optional_employee)):
     db = get_db()
     plan = get_plan(db, plan_id)
-    _allow(plan["employee_id"])
+    _allow(plan["employee_id"], viewer)
     return plan
 
 
 @router.post("/plans/{plan_id}/abandon")
-def abandon(plan_id: str, body: AbandonBody):
+def abandon(plan_id: str, body: AbandonBody, viewer: dict | None = Depends(get_optional_employee)):
     db = get_db()
     plan = get_plan(db, plan_id)
-    _allow(plan["employee_id"])
+    _allow(plan["employee_id"], viewer)
     return abandon_plan(db, plan_id, body.reason, plan["employee_id"] if settings_enforce() else None)
 
 
 @router.post("/plans/{plan_id}/items")
-def add_plan_course(plan_id: str, body: PlanCourseBody):
+def add_plan_course(plan_id: str, body: PlanCourseBody, viewer: dict | None = Depends(get_optional_employee)):
     db = get_db()
     plan = get_plan(db, plan_id)
-    _allow(plan["employee_id"])
+    _allow(plan["employee_id"], viewer)
     return add_course_to_plan(db, plan_id, body.course_id)
 
 
@@ -225,17 +225,17 @@ def create_assessment(body: AssessmentBody):
 
 
 @router.get("/assessments/{assessment_id}")
-def assessment(assessment_id: str):
+def assessment(assessment_id: str, viewer: dict | None = Depends(get_optional_employee)):
     db = get_db()
     row = get_assessment(db, assessment_id)
-    _allow(row["employee_id"])
+    _allow(row["employee_id"], viewer)
     return row
 
 
 @router.get("/{employee_id}/assessments")
-def assessments(employee_id: str):
+def assessments(employee_id: str, viewer: dict | None = Depends(get_optional_employee)):
     db = get_db()
-    _allow(employee_id)
+    _allow(employee_id, viewer)
     return {"assessments": list_assessments(db, employee_id)}
 
 
@@ -270,9 +270,9 @@ def strategic(employee_id: str | None = None):
 
 
 @router.get("/gap-closure")
-def gap_closure(employee_id: str | None = None):
+def gap_closure(employee_id: str | None = None, viewer: dict | None = Depends(get_optional_employee)):
     if employee_id:
-        _allow(employee_id)
+        _allow(employee_id, viewer)
     return {"closures": list_closures(get_db(), employee_id)}
 
 
@@ -311,17 +311,17 @@ def employer(viewer: dict | None = Depends(get_optional_employee)):
 
 
 @router.get("/{employee_id}/next")
-def next_step(employee_id: str):
+def next_step(employee_id: str, viewer: dict | None = Depends(get_optional_employee)):
     db = get_db()
-    _allow(employee_id)
+    _allow(employee_id, viewer)
     _employee(db, employee_id)
     return next_learning_answer(db, employee_id)
 
 
 @router.get("/{employee_id}/matches")
-def matches(employee_id: str, skill: str, current: int, required: int):
+def matches(employee_id: str, skill: str, current: int, required: int, viewer: dict | None = Depends(get_optional_employee)):
     db = get_db()
-    _allow(employee_id)
+    _allow(employee_id, viewer)
     _employee(db, employee_id)
     return {"courses": match_courses(db, skill, current, required)}
 
