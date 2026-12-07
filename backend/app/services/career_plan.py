@@ -256,10 +256,9 @@ def update_settings(db: Client, employee_id: str, hours_per_week: int | None, ta
 
 
 def set_visibility(db: Client, employee_id: str, visible: bool) -> None:
-    goal = active_goal(db, employee_id)
-    if not goal:
-        raise HTTPException(status_code=404, detail="Set a career goal first.")
-    db.table("career_goals").update({"visible_to_manager": bool(visible)}).eq("id", goal["id"]).execute()
+    from app.services.career.goals import set_goal_visibility
+
+    set_goal_visibility(db, employee_id, visible)
 
 
 # ── Role preview ──────────────────────────────────────────────────────────
@@ -711,6 +710,32 @@ def build_plan(db: Client, employee_id: str) -> dict[str, Any]:
         "opportunities": opportunities,
         "manager": manager,
     }
+    from app.services.career.readiness import compute_readiness_breakdown, record_readiness_snapshot
+    from app.services.career.goals import list_goal_history
+    from app.services.career.checkins import compute_checkin_streak
+    from app.services.career.mentors import list_mentor_ratings
+    from app.services.career.opportunities import list_expressed_interests
+    from app.services.career.manager_view import list_audit_log, list_manager_comments
+
+    learn_pcts = [float((m.get("learning") or {}).get("progress_pct") or 0) for m in milestones]
+    avg_learn_pct = (sum(learn_pcts) / len(learn_pcts)) if learn_pcts else 0.0
+    certs = db.table("certifications").select("id").eq("employee_id", employee_id).execute().data or []
+    projects_list = db.table("projects").select("id, status").eq("employee_id", employee_id).execute().data or []
+    rb = compute_readiness_breakdown(
+        requirements=rows,
+        employee=employee,
+        projects=projects_list,
+        certifications=certs,
+        learning_progress_pct=avg_learn_pct,
+    )
+    snapshots, what_moved = record_readiness_snapshot(db, employee_id, goal_id, rb)
+    plan["readiness_breakdown"] = {**rb, "snapshots": snapshots, "what_moved_it": what_moved}
+    plan["goal_history"] = list_goal_history(db, employee_id)
+    plan["checkin_streak"] = compute_checkin_streak(checkins)
+    plan["mentor_ratings"] = list_mentor_ratings(db, employee_id)
+    plan["expressed_interests"] = list_expressed_interests(db, employee_id)
+    plan["manager_comments"] = list_manager_comments(db, employee_id, goal_id)
+    plan["audit_log"] = list_audit_log(db, employee_id)
     plan["manager_brief"] = _manager_brief(plan)
     return plan
 
@@ -1031,8 +1056,9 @@ def add_checkin(db: Client, employee_id: str, hours: float, skill: str | None, n
     value = float(hours)
     if value <= 0 or value > 60:
         raise HTTPException(status_code=400, detail="Hours must be between 0.5 and 60.")
+    checkin_id = str(uuid.uuid4())
     db.table("career_checkins").insert({
-        "id": str(uuid.uuid4()),
+        "id": checkin_id,
         "goal_id": goal["id"],
         "employee_id": employee_id,
         "skill": (skill or "").strip() or None,
@@ -1041,7 +1067,9 @@ def add_checkin(db: Client, employee_id: str, hours: float, skill: str | None, n
         "created_at": _now().isoformat(),
     }).execute()
     try:
-        award_career_xp(db, employee_id, CHECKIN_XP, "Career plan weekly check-in", "career_checkin", goal["id"])
+        from app.services.career.checkins import reward_weekly_checkin
+
+        reward_weekly_checkin(db, employee_id, checkin_id, value, skill)
     except Exception as exc:
         print(f"[career_plan] XP not awarded: {exc}")
 
@@ -1137,7 +1165,10 @@ RECENT CONVERSATION:
 
 EMPLOYEE QUESTION: {question}
 """
+    from app.services.career.coach_chat import propose_actions_from_question
+
     answer = ""
+    source = "ai_gemini"
     try:
         from app.services.gemini_safe import ask_gemini_timed
 
@@ -1146,7 +1177,13 @@ EMPLOYEE QUESTION: {question}
         print(f"[career_plan] Coach answer fallback: {exc}")
     if not answer:
         answer = _fallback_answer(plan, open_ms)
-    return {"answer": answer.strip(), "grounding": grounding}
+        source = "deterministic_fallback"
+    return {
+        "answer": answer.strip(),
+        "grounding": grounding,
+        "source": source,
+        "proposed_actions": propose_actions_from_question(question, plan),
+    }
 
 
 def _fallback_answer(plan: dict[str, Any], open_ms: list[dict[str, Any]]) -> str:

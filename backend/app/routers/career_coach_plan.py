@@ -2,12 +2,22 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 
 from app.database import get_db
-from app.services import career_plan
+from app.services import career_plan, learning_recommendation as lr
+from app.services.career import (
+    bias_check,
+    goals,
+    manager_view,
+    mentors,
+    opportunities,
+    roadmap as career_roadmap,
+    roles as career_roles,
+)
 from app.services.career_evidence_upload import save_career_evidence
+from app.utils.auth import get_optional_employee
 
 router = APIRouter(prefix="/api/career-coach", tags=["Career Coach Plan"])
 
@@ -60,6 +70,29 @@ def roles(employee_id: str | None = None, role: str | None = None):
     if employee_id and role:
         body["preview"] = career_plan.preview_role(db, employee_id, role)
     return body
+
+
+@router.get("/roles/library")
+def role_library():
+    return {"roles": career_roles.list_role_library(_db())}
+
+
+@router.get("/manager/visible")
+def manager_visible(
+    employee_id: str | None = Query(default=None),
+    viewer_role: str = Query(default="manager"),
+    viewer: dict | None = Depends(get_optional_employee),
+):
+    role = str(viewer.get("access_role") or viewer_role).lower() if viewer else viewer_role
+    mgr_id = viewer["id"] if viewer else None
+    return {"goals": manager_view.get_manager_visible_goals(_db(), manager_id=mgr_id, employee_id=employee_id, viewer_role=role)}
+
+
+@router.get("/hr/bias-check")
+def hr_bias_check(viewer: dict | None = Depends(get_optional_employee)):
+    if viewer and str(viewer.get("access_role") or "employee").lower() not in ("hr", "admin", "manager", "organization"):
+        raise HTTPException(status_code=403, detail="Only HR or managers can view promotion readiness cohorts.")
+    return bias_check.compute_promotion_bias_report(_db())
 
 
 @router.get("/{employee_id}")
@@ -140,3 +173,103 @@ def refresh_market(employee_id: str):
 @router.post("/{employee_id}/ask")
 def ask(employee_id: str, body: AskBody):
     return career_plan.coach_answer(_db(), employee_id, body.message, body.history)
+
+
+class AbandonBody(BaseModel):
+    reason: str | None = None
+
+
+@router.post("/{employee_id}/goal/abandon")
+def abandon_goal(employee_id: str, body: AbandonBody | None = None):
+    db = _db()
+    goals.abandon_active_goal(db, employee_id, body.reason if body else None)
+    return career_plan.build_plan(db, employee_id)
+
+
+class PlanGapBody(BaseModel):
+    skill: str = Field(min_length=1)
+
+
+@router.post("/{employee_id}/gaps/{gap_id}/plan")
+def plan_gap(employee_id: str, gap_id: str, body: PlanGapBody):
+    db = _db()
+    lr.ensure_schema(db)
+    courses = lr.list_courses(db, skill=body.skill)
+    if not courses:
+        courses = lr.list_courses(db)
+    selected_ids = [c["id"] for c in courses[:2]]
+    if not selected_ids:
+        raise HTTPException(status_code=404, detail=f"No courses available for {body.skill}.")
+    created = lr.create_plan(db, employee_id, gap_id, selected_ids)
+    return {"learning_plan": created, "career_plan": career_plan.build_plan(db, employee_id)}
+
+
+class RescheduleBody(BaseModel):
+    due_window: str = Field(min_length=8, max_length=32)
+
+
+@router.patch("/{employee_id}/steps/{step_id}/reschedule")
+def reschedule_step(employee_id: str, step_id: str, body: RescheduleBody):
+    db = _db()
+    updated = career_roadmap.reschedule_step(db, employee_id, step_id, body.due_window)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Step not found.")
+    return career_plan.build_plan(db, employee_id)
+
+
+class RateMentorBody(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    feedback: str | None = None
+
+
+@router.post("/{employee_id}/mentors/{mentor_id}/rate")
+def rate_mentor(employee_id: str, mentor_id: str, body: RateMentorBody):
+    db = _db()
+    rating_row = mentors.rate_mentor(db, employee_id, mentor_id, body.rating, body.feedback)
+    return {"rating": rating_row, "plan": career_plan.build_plan(db, employee_id)}
+
+
+class InterestBody(BaseModel):
+    opportunity_type: str = Field(default="internal_role")
+    reference_id: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+
+
+@router.post("/{employee_id}/opportunities/interest")
+def express_interest(employee_id: str, body: InterestBody):
+    db = _db()
+    row = opportunities.express_interest(db, employee_id, body.opportunity_type, body.reference_id, body.title)
+    return {"interest": row, "plan": career_plan.build_plan(db, employee_id)}
+
+
+@router.post("/{employee_id}/roadmap/regenerate")
+def regenerate_roadmap(employee_id: str):
+    db = _db()
+    p = career_plan.build_plan(db, employee_id)
+    if not p.get("goal"):
+        raise HTTPException(status_code=404, detail="Set a career goal first.")
+    gaps = [r for r in (p.get("requirements") or []) if (r.get("gap") or 0) > 0]
+    return career_roadmap.generate_ai_roadmap_suggestions(p["goal"]["target_role"], gaps)
+
+
+class ManagerCommentBody(BaseModel):
+    comment: str = Field(min_length=1, max_length=1000)
+    endorsed: bool = False
+
+
+@router.post("/{employee_id}/manager/comment")
+def post_manager_comment(
+    employee_id: str,
+    body: ManagerCommentBody,
+    viewer: dict | None = Depends(get_optional_employee),
+):
+    db = _db()
+    row = manager_view.add_manager_comment(
+        db,
+        employee_id,
+        body.comment,
+        manager_id=viewer["id"] if viewer else None,
+        manager_name=viewer.get("full_name") if viewer else "Manager",
+        endorsed=body.endorsed,
+    )
+    return {"comment": row}
