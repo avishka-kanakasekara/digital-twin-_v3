@@ -1,10 +1,17 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.database import get_db
 from app.services.authorization import can_access_employee, settings_enforce
+from app.services.learning import (
+    audit as learning_audit,
+    manager as learning_manager,
+    recommender as learning_recommender,
+    schedule as learning_schedule,
+)
+from app.utils.auth import get_optional_employee
 from app.services.learning_recommendation import (
     abandon_plan,
     compliance,
@@ -71,27 +78,26 @@ class CourseCreate(BaseModel):
     skill_maps: list[SkillMap] = Field(min_length=1)
 
 
-class SyncBody(BaseModel):
-    force_fail: bool = False
-
-
 class PlanCourseBody(BaseModel):
     course_id: str = Field(min_length=1)
 
 
-def _actor_id() -> str | None:
-    return None
-
-
-def _allow(employee_id: str) -> None:
+def _allow(employee_id: str, viewer: dict | None = None) -> None:
     if not settings_enforce():
         return
-    actor_id = _actor_id()
-    if not actor_id:
+    if not viewer:
         raise HTTPException(status_code=403, detail="FORBIDDEN")
-    db = get_db()
-    actor = (db.table("employees").select("*").eq("id", actor_id).limit(1).execute().data or [None])[0]
-    if not actor or not can_access_employee(actor, employee_id):
+    if not can_access_employee(viewer, employee_id):
+        raise HTTPException(status_code=403, detail="FORBIDDEN")
+
+
+def _require_role(viewer: dict | None, allowed: set[str]) -> None:
+    if not viewer:
+        if settings_enforce():
+            raise HTTPException(status_code=401, detail="Not authenticated")
+        return
+    role = str(viewer.get("access_role") or "employee").lower()
+    if role not in allowed:
         raise HTTPException(status_code=403, detail="FORBIDDEN")
 
 
@@ -234,21 +240,23 @@ def assessments(employee_id: str):
 
 
 @router.post("/assessments/{assessment_id}/sync")
-def sync(assessment_id: str, body: SyncBody | None = None):
+def sync(assessment_id: str, viewer: dict | None = Depends(get_optional_employee)):
     db = get_db()
     row = get_assessment(db, assessment_id)
-    _allow(row["employee_id"])
-    return sync_assessment(db, assessment_id, force_fail=bool(body and body.force_fail))
+    _allow(row["employee_id"], viewer)
+    res = sync_assessment(db, assessment_id)
+    learning_audit.log_learning_audit(db, row["employee_id"], "assessment.synced", f"{assessment_id} -> {res.get('sfa_sync_status')}")
+    return res
 
 
 @router.post("/assessments/{assessment_id}/retry-sync")
-def retry_sync(assessment_id: str):
+def retry_sync(assessment_id: str, viewer: dict | None = Depends(get_optional_employee)):
     db = get_db()
     row = get_assessment(db, assessment_id)
-    _allow(row["employee_id"])
+    _allow(row["employee_id"], viewer)
     if row["sfa_sync_status"] != "Failed":
         raise HTTPException(status_code=400, detail="Only a failed synchronization can be retried.")
-    return sync_assessment(db, assessment_id, force_fail=False)
+    return sync_assessment(db, assessment_id)
 
 
 @router.get("/compliance/mandatory")
@@ -269,13 +277,36 @@ def gap_closure(employee_id: str | None = None):
 
 
 @router.get("/manager/{manager_id}/overview")
-def manager(manager_id: str):
-    _allow(manager_id)
+def manager(manager_id: str, viewer: dict | None = Depends(get_optional_employee)):
+    _require_role(viewer, {"manager", "admin", "hr", "organization"})
+    _allow(manager_id, viewer)
     return manager_overview(get_db(), manager_id)
 
 
+@router.get("/manager/{manager_id}/approvals")
+def manager_approvals(manager_id: str, viewer: dict | None = Depends(get_optional_employee)):
+    _require_role(viewer, {"manager", "admin", "hr", "organization"})
+    _allow(manager_id, viewer)
+    return {"approvals": learning_manager.list_pending_approvals(get_db(), manager_id)}
+
+
+class ApprovalBody(BaseModel):
+    approved: bool
+    comment: str | None = None
+
+
+@router.post("/plans/{plan_id}/approve")
+def approve_plan(plan_id: str, body: ApprovalBody, viewer: dict | None = Depends(get_optional_employee)):
+    _require_role(viewer, {"manager", "admin", "hr", "organization"})
+    mgr_id = viewer["id"] if viewer else "manager"
+    return learning_manager.approve_paid_plan(
+        get_db(), plan_id, mgr_id, approved=body.approved, comment=body.comment
+    )
+
+
 @router.get("/employer/overview")
-def employer():
+def employer(viewer: dict | None = Depends(get_optional_employee)):
+    _require_role(viewer, {"hr", "admin", "manager", "organization"})
     return employer_overview(get_db())
 
 
@@ -293,3 +324,85 @@ def matches(employee_id: str, skill: str, current: int, required: int):
     _allow(employee_id)
     _employee(db, employee_id)
     return {"courses": match_courses(db, skill, current, required)}
+
+
+@router.get("/{employee_id}/feed")
+def feed(employee_id: str, viewer: dict | None = Depends(get_optional_employee)):
+    db = get_db()
+    _allow(employee_id, viewer)
+    _employee(db, employee_id)
+    return learning_recommender.get_learning_feed(db, employee_id, list_skill_gaps(db, employee_id))
+
+
+class FeedFeedbackBody(BaseModel):
+    resource_id: str = Field(min_length=1)
+    relevant: bool
+
+
+@router.post("/{employee_id}/feed/feedback")
+def feed_feedback(employee_id: str, body: FeedFeedbackBody, viewer: dict | None = Depends(get_optional_employee)):
+    db = get_db()
+    _allow(employee_id, viewer)
+    return learning_recommender.record_feed_feedback(db, employee_id, body.resource_id, body.relevant)
+
+
+class AssistantBody(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+
+
+@router.post("/{employee_id}/assistant")
+def assistant(employee_id: str, body: AssistantBody, viewer: dict | None = Depends(get_optional_employee)):
+    db = get_db()
+    _allow(employee_id, viewer)
+    _employee(db, employee_id)
+    return learning_recommender.learning_assistant_chat(
+        db, employee_id, body.message, list_skill_gaps(db, employee_id), list_plans(db, employee_id), _courses(db)
+    )
+
+
+@router.get("/{employee_id}/schedule")
+def schedule(employee_id: str, viewer: dict | None = Depends(get_optional_employee)):
+    db = get_db()
+    _allow(employee_id, viewer)
+    return learning_schedule.list_schedule(db, employee_id)
+
+
+class ScheduleBlockBody(BaseModel):
+    day_of_week: str = Field(min_length=2, max_length=20)
+    hours: float = Field(gt=0, le=8)
+    title: str = Field(min_length=2, max_length=160)
+    plan_item_id: str | None = None
+
+
+@router.post("/{employee_id}/schedule")
+def add_schedule(employee_id: str, body: ScheduleBlockBody, viewer: dict | None = Depends(get_optional_employee)):
+    db = get_db()
+    _allow(employee_id, viewer)
+    return learning_schedule.add_schedule_block(db, employee_id, body.day_of_week, body.hours, body.title, body.plan_item_id)
+
+
+@router.delete("/{employee_id}/schedule/{block_id}")
+def delete_schedule(employee_id: str, block_id: str, viewer: dict | None = Depends(get_optional_employee)):
+    db = get_db()
+    _allow(employee_id, viewer)
+    if not learning_schedule.delete_schedule_block(db, employee_id, block_id):
+        raise HTTPException(status_code=404, detail="Schedule block not found")
+    return {"deleted": True}
+
+
+class BudgetBody(BaseModel):
+    hours_per_week: int = Field(ge=1, le=20)
+
+
+@router.patch("/{employee_id}/schedule/budget")
+def update_budget(employee_id: str, body: BudgetBody, viewer: dict | None = Depends(get_optional_employee)):
+    db = get_db()
+    _allow(employee_id, viewer)
+    return {"weekly_budget_hours": learning_schedule.update_weekly_hours_budget(db, employee_id, body.hours_per_week)}
+
+
+@router.get("/{employee_id}/audit")
+def audit(employee_id: str, viewer: dict | None = Depends(get_optional_employee)):
+    db = get_db()
+    _allow(employee_id, viewer)
+    return {"audit": learning_audit.list_learning_audit(db, employee_id)}

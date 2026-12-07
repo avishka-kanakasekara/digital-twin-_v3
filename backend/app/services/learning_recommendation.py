@@ -56,37 +56,6 @@ def proficiency_to_scale(value: Any) -> int:
     return max(0, min(5, number))
 
 
-def scale_to_storage(level: int, previous: Any) -> int:
-    """Write the verified level back in the same band the skill row already uses."""
-    try:
-        previous_number = int(float(previous or 0))
-    except (TypeError, ValueError):
-        previous_number = 0
-    level = max(0, min(5, int(level)))
-    if previous_number > 10:
-        return level * 20
-    if previous_number > 5:
-        return level * 2
-    return level
-
-
-def _scale_hint(rows: list[dict[str, Any]]) -> int:
-    """A new skill row uses the scale most of the employee's other skills already use."""
-    values = []
-    for row in rows:
-        try:
-            values.append(int(float(row.get("proficiency") or 0)))
-        except (TypeError, ValueError):
-            continue
-    if not values:
-        return 0
-    if sum(1 for value in values if value > 10) * 2 >= len(values):
-        return 100
-    if any(value > 5 for value in values):
-        return 10
-    return 0
-
-
 _SKILL_ALIASES = {
     "cloud cost": ("cloud cost", "cost optimization", "finops"),
     "cloud networking": ("cloud networking",),
@@ -390,8 +359,7 @@ def _feedback_source_gap(db: Client, employee_id: str, skill_name: str, after_le
     row = rows[0]
     target = int(float(row.get("target_level") or 0))
     current_raw = int(float(row.get("current_level") or 0))
-    hint = target if target > 5 else current_raw
-    stored = scale_to_storage(after_level, hint)
+    stored = min(10, int(after_level) * 2) if target > 5 else max(1, min(10, int(after_level)))
     gap_size = max(0, target - stored)
     db.table("skill_gaps").update({
         "current_level": stored,
@@ -954,6 +922,20 @@ def transition_item(db: Client, item_id: str, new_status: str, actor_employee_id
             payload["enrolled_at"] = item.get("enrolled_at") or _iso()
     db.table("lr_plan_items").update(payload).eq("id", item_id).execute()
     _audit(db, plan["employee_id"], "item_" + new_status.lower().replace(" ", "_"), item_id)
+    if new_status == "Enrolled":
+        try:
+            from app.services import events
+
+            events.publish(
+                db,
+                "plan_item.enrolled",
+                plan["employee_id"],
+                {"source_id": item_id, "title": item.get("course_id") or "Course", "module": "learning"},
+                actor_id=plan["employee_id"],
+                idempotency_key=f"plan_item_enroll:{item_id}",
+            )
+        except Exception:
+            pass
     if new_status == "Completed":
         _maybe_complete_plan(db, plan["id"])
         try:
@@ -1008,6 +990,9 @@ def submit_assessment(db: Client, item_id: str, score: int | None = None, actor_
     prior = db.table("lr_assessments").select("*").eq("learning_plan_item_id", item_id).execute().data or []
     if any(bool(row.get("passed")) for row in prior):
         raise HTTPException(status_code=400, detail="This course already has a passed assessment. Sync it before the skill can change. A failed attempt can be retaken.")
+    failed_attempts = [row for row in prior if not bool(row.get("passed"))]
+    if len(failed_attempts) >= 3:
+        raise HTTPException(status_code=429, detail="Maximum assessment attempts (3) reached. Wait for cooldown or review course materials.")
     questions = _questions(db, course["id"])
     if answers is not None:
         if len(answers) != len(questions) or not questions:
@@ -1073,16 +1058,13 @@ def sync_assessment(db: Client, assessment_id: str, force_fail: bool = False) ->
             origin = next((gap for gap in list_skill_gaps(db, row["employee_id"]) if gap["source_gap_reference"] == plan["source_gap_reference"]), None)
             if origin:
                 required = int(origin["required_level"])
-        before_rows = db.table("skills").select("*").eq("employee_id", row["employee_id"]).execute().data or []
-        match = next((skill for skill in before_rows if str(skill.get("name") or "").casefold() == row["skill_name"].casefold()), None)
-        stored = scale_to_storage(int(row["intended_proficiency"]), (match or {}).get("proficiency") or _scale_hint(before_rows))
         from app.services import skills_service, events
 
         skills_service.upsert_skill(
             db,
             row["employee_id"],
             row["skill_name"],
-            proficiency=skills_service.normalize_proficiency(stored),
+            proficiency=skills_service.normalize_proficiency(int(row["intended_proficiency"])),
             source="assessment",
             evidence_id=assessment_id,
             actor_id=row["employee_id"],
@@ -1122,6 +1104,15 @@ def sync_assessment(db: Client, assessment_id: str, force_fail: bool = False) ->
             actor_id=row["employee_id"],
             idempotency_key=f"assessment:{assessment_id}",
         )
+        if plan and status == "Full Closure":
+            events.publish(
+                db,
+                "gap.closed",
+                row["employee_id"],
+                {"source_id": plan["source_gap_reference"], "title": f"Closed {row['skill_name']} gap", "module": "learning"},
+                actor_id=row["employee_id"],
+                idempotency_key=f"gap_closed:{plan['source_gap_reference']}",
+            )
     except Exception:
         pass
     return get_assessment(db, assessment_id)

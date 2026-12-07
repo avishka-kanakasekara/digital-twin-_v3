@@ -335,10 +335,9 @@ export const learningRecommendationAPI = {
       `/api/learning/recommendation/courses/${courseId}/questions`,
       learningTimeout,
     ),
-  syncAssessment: (assessmentId: string, forceFail = false) =>
+  syncAssessment: (assessmentId: string) =>
     fetchAPI<LearningAssessment>(`/api/learning/recommendation/assessments/${assessmentId}/sync`, {
       method: 'POST',
-      body: JSON.stringify({ force_fail: forceFail }),
       ...learningTimeout,
     }),
   retrySync: (assessmentId: string) =>
@@ -369,5 +368,73 @@ export const learningRecommendationAPI = {
       scope?: string;
     }>(`/api/learning/recommendation/manager/${managerId}/overview`, learningTimeout),
   employer: () => fetchAPI<OrgOverview>(`/api/learning/recommendation/employer/overview`, learningTimeout),
+  getFeed: (employeeId: string) =>
+    fetchAPI<{
+      source: string;
+      items: Array<{ id: string; title: string; skill: string; kind: string; summary: string; minutes: number }>;
+    }>(`/api/learning/recommendation/${employeeId}/feed`, learningTimeout),
+  recordFeedFeedback: (employeeId: string, resourceId: string, relevant: boolean) =>
+    fetchAPI<{ id: string }>(`/api/learning/recommendation/${employeeId}/feed/feedback`, {
+      method: 'POST',
+      body: JSON.stringify({ resource_id: resourceId, relevant }),
+      ...learningTimeout,
+    }),
+  askAssistant: (employeeId: string, message: string) =>
+    fetchAPI<{
+      answer: string;
+      grounding: string[];
+      source: string;
+      proposed_actions: Array<{ id: string; action_type: string; label: string; payload: { source_gap_reference: string; course_ids: string[] } }>;
+    }>(`/api/learning/recommendation/${employeeId}/assistant`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+      ...learningTimeout,
+    }),
+  getSchedule: (employeeId: string) =>
+    fetchAPI<{
+      weekly_budget_hours: number;
+      planned_hours: number;
+      blocks: Array<{ id: string; day_of_week: string; hours: number; title: string; plan_item_id?: string | null }>;
+    }>(`/api/learning/recommendation/${employeeId}/schedule`, learningTimeout),
+  addScheduleBlock: (employeeId: string, body: { day_of_week: string; hours: number; title: string; plan_item_id?: string }) =>
+    fetchAPI<{ id: string }>(`/api/learning/recommendation/${employeeId}/schedule`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      ...learningTimeout,
+    }),
+  deleteScheduleBlock: (employeeId: string, blockId: string) =>
+    fetchAPI<{ deleted: boolean }>(`/api/learning/recommendation/${employeeId}/schedule/${blockId}`, {
+      method: 'DELETE',
+      ...learningTimeout,
+    }),
+  updateBudget: (employeeId: string, hoursPerWeek: number) =>
+    fetchAPI<{ weekly_budget_hours: number }>(`/api/learning/recommendation/${employeeId}/schedule/budget`, {
+      method: 'PATCH',
+      body: JSON.stringify({ hours_per_week: hoursPerWeek }),
+      ...learningTimeout,
+    }),
+  getManagerApprovals: (managerId: string) =>
+    fetchAPI<{
+      approvals: Array<{
+        plan_id: string;
+        title: string;
+        employee_id: string;
+        employee_name: string;
+        plan_status: string;
+        approval_status: string;
+        comment?: string | null;
+      }>;
+    }>(`/api/learning/recommendation/manager/${managerId}/approvals`, learningTimeout),
+  approvePlan: (planId: string, approved: boolean, comment?: string) =>
+    fetchAPI<{ id: string; status: string }>(`/api/learning/recommendation/plans/${planId}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ approved, comment }),
+      ...learningTimeout,
+    }),
+  getAudit: (employeeId: string) =>
+    fetchAPI<{ audit: Array<{ id: string; action: string; detail?: string; created_at: string }> }>(
+      `/api/learning/recommendation/${employeeId}/audit`,
+      learningTimeout
+    ),
 };
 

@@ -212,15 +212,54 @@ def _advance_career_steps_handler(sb: Client, employee_id: str, payload: dict[st
         pass
 
 
+def _capped_learning_xp(source_type: str, amount: int, reason_prefix: str, category: str, emoji: str, daily_cap: int = 3) -> EventHandler:
+    def _handle(sb: Client, employee_id: str, payload: dict[str, Any]) -> None:
+        from app.services.gamification_engine import award_xp
+
+        source_id = str(payload.get("source_id") or payload.get("id") or "")
+        if not source_id:
+            return
+        today_start = datetime.combine(datetime.now(timezone.utc).date(), datetime.min.time()).replace(
+            tzinfo=timezone.utc
+        ).isoformat()
+        recent = (
+            sb.table("xp_transactions")
+            .select("id")
+            .eq("employee_id", employee_id)
+            .eq("category", category)
+            .gte("created_at", today_start)
+            .execute()
+            .data
+            or []
+        )
+        if len(recent) >= daily_cap:
+            return
+        label = payload.get("title") or payload.get("name") or source_id
+        award_xp(
+            sb,
+            employee_id,
+            amount,
+            f"{reason_prefix}: {label}",
+            category=category,
+            emoji=emoji,
+            idempotency_key=f"{source_type}:{source_id}",
+            _skip_rank_recalc=True,
+        )
+
+    return _handle
+
+
 def register_default_handlers() -> None:
     global _DEFAULTS_REGISTERED
     if _DEFAULTS_REGISTERED:
         return
     _DEFAULTS_REGISTERED = True
 
-    subscribe("plan_item.completed", _xp_handler_for("plan_item", 30, "Completed learning item", "learning", "📚"))
+    subscribe("plan_item.enrolled", _capped_learning_xp("plan_item_enroll", 10, "Enrolled in course", "learning_enroll", "📖", daily_cap=3))
+    subscribe("plan_item.completed", _capped_learning_xp("plan_item", 30, "Completed learning item", "learning", "📚", daily_cap=3))
     subscribe("plan_item.completed", _advance_career_steps_handler)
     subscribe("assessment.passed", _xp_handler_for("assessment", 60, "Passed skill assessment", "learning", "🎓"))
+    subscribe("gap.closed", _xp_handler_for("gap_closed", 50, "Closed skill gap", "learning", "✅"))
     subscribe("milestone.completed", _xp_handler_for("milestone", 50, "Completed career milestone", "career", "🎯"))
     subscribe("challenge.approved", _xp_handler_for("challenge", 75, "Challenge approved", "challenge", "🏆"))
     subscribe("project.completed", _xp_handler_for("project", 80, "Completed project", "project", "🚀"))
