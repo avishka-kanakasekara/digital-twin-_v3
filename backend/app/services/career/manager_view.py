@@ -60,7 +60,7 @@ def get_manager_visible_goals(
         gid = g["id"]
         gaps = sb.table("skill_gaps").select("skill, current_level, target_level, gap, priority").eq("goal_id", gid).execute().data or []
         steps = sb.table("career_roadmap_steps").select("id, title, status").eq("career_goal_id", gid).execute().data or []
-        checkins = sb.table("career_checkins").select("hours_logged, note, created_at").eq("career_goal_id", gid).order("created_at", desc=True).limit(3).execute().data or []
+        checkins = sb.table("career_checkins").select("hours, note, created_at").eq("goal_id", gid).order("created_at", desc=True).limit(3).execute().data or []
         comments = list_manager_comments(sb, eid, gid)
         emp = emp_map.get(eid, {})
         log_career_audit(sb, eid, manager_id or "manager", "manager_view.accessed", f"Viewed visible goal '{g.get('target_role')}'")
