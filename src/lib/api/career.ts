@@ -320,6 +320,114 @@ export interface CoachPlan {
   opportunities?: CoachOpportunity[];
   manager?: { id: string; name?: string; role?: string } | null;
   manager_brief?: string;
+  readiness_breakdown?: ReadinessBreakdown;
+  goal_history?: GoalHistoryItem[];
+  checkin_streak?: {
+    streak_weeks: number;
+    checked_in_this_week: boolean;
+    missed_week_prompt: boolean;
+    total_checkins: number;
+  };
+  mentor_ratings?: Record<string, { rating: number; feedback?: string | null; created_at: string }>;
+  expressed_interests?: Record<string, string>;
+  manager_comments?: ManagerCommentItem[];
+  audit_log?: CareerAuditItem[];
+}
+
+export interface ReadinessComponentBreakdown {
+  key: string;
+  name: string;
+  weight: number;
+  score: number;
+  weighted_points: number;
+  explanation: string;
+}
+
+export interface ReadinessBreakdown {
+  overall_score: number;
+  weights: Record<string, number>;
+  components: ReadinessComponentBreakdown[];
+  snapshots?: Array<{ id: string; score: number; delta_reason?: string | null; created_at: string }>;
+  what_moved_it?: string | null;
+}
+
+export interface GoalHistoryItem {
+  id: string;
+  target_role: string;
+  timeline?: string;
+  readiness_score: number;
+  is_active: boolean;
+  visible_to_manager: boolean;
+  goal_status?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface RoleLibraryEntry {
+  role: string;
+  department: string;
+  is_open: boolean;
+  source: 'internal' | 'market' | 'fallback' | string;
+  refreshed_at: string;
+  requirements: Array<{ skill: string; level: number; category: string }>;
+}
+
+export interface ManagerCommentItem {
+  id: string;
+  employee_id: string;
+  goal_id: string;
+  manager_id?: string;
+  manager_name?: string;
+  comment: string;
+  endorsed: boolean;
+  created_at: string;
+}
+
+export interface CareerAuditItem {
+  id: string;
+  employee_id: string;
+  actor_id?: string;
+  action: string;
+  detail?: string;
+  created_at: string;
+}
+
+export interface ManagerVisibleGoal {
+  employee_id: string;
+  employee_name: string;
+  current_role?: string;
+  department?: string;
+  goal_id: string;
+  target_role: string;
+  timeline?: string;
+  readiness_score: number;
+  gaps_count: number;
+  top_gaps: Array<{ skill: string; current_level: number; target_level: number; gap: number; priority: string }>;
+  steps_total: number;
+  steps_done: number;
+  comments: ManagerCommentItem[];
+}
+
+export interface BiasCheckReport {
+  total_active_goals: number;
+  cohorts: Array<{
+    target_role: string;
+    count: number;
+    avg_readiness: number;
+    min_readiness: number;
+    max_readiness: number;
+    spread: number;
+    ready_count: number;
+  }>;
+  flags: Array<{ cohort: string; severity: string; reason: string; recommendation: string }>;
+  advisory: string;
+}
+
+export interface CoachProposedAction {
+  id: string;
+  action_type: 'create_checkin' | 'raise_hours' | string;
+  label: string;
+  payload: Record<string, unknown>;
 }
 
 export interface CoachRolePreview {
@@ -406,10 +514,82 @@ export const careerCoachAPI = {
     }),
 
   ask: (employeeId: string, message: string, history: { role: string; content: string }[] = []) =>
-    fetchAPI<{ answer: string; grounding: string[] }>(`/api/career-coach/${employeeId}/ask`, {
+    fetchAPI<{
+      answer: string;
+      grounding: string[];
+      source?: string;
+      proposed_actions?: CoachProposedAction[];
+    }>(`/api/career-coach/${employeeId}/ask`, {
       method: 'POST',
       body: JSON.stringify({ message, history }),
       timeoutMs: 60000,
     }),
+
+  getRoleLibrary: () =>
+    fetchAPI<{ roles: RoleLibraryEntry[] }>('/api/career-coach/roles/library'),
+
+  abandonGoal: (employeeId: string, reason?: string) =>
+    fetchAPI<CoachPlan>(`/api/career-coach/${employeeId}/goal/abandon`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+      timeoutMs: COACH_TIMEOUT_MS,
+    }),
+
+  planGap: (employeeId: string, gapId: string, skill: string) =>
+    fetchAPI<{ learning_plan: Record<string, unknown>; career_plan: CoachPlan }>(
+      `/api/career-coach/${employeeId}/gaps/${gapId}/plan`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ skill }),
+        timeoutMs: COACH_TIMEOUT_MS,
+      }
+    ),
+
+  rescheduleStep: (employeeId: string, stepId: string, dueWindow: string) =>
+    fetchAPI<CoachPlan>(`/api/career-coach/${employeeId}/steps/${stepId}/reschedule`, {
+      method: 'PATCH',
+      body: JSON.stringify({ due_window: dueWindow }),
+      timeoutMs: COACH_TIMEOUT_MS,
+    }),
+
+  rateMentor: (employeeId: string, mentorId: string, rating: number, feedback?: string) =>
+    fetchAPI<{ rating: Record<string, unknown>; plan: CoachPlan }>(
+      `/api/career-coach/${employeeId}/mentors/${mentorId}/rate`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ rating, feedback }),
+        timeoutMs: COACH_TIMEOUT_MS,
+      }
+    ),
+
+  expressInterest: (employeeId: string, opportunityType: string, referenceId: string, title: string) =>
+    fetchAPI<{ interest: Record<string, unknown>; plan: CoachPlan }>(
+      `/api/career-coach/${employeeId}/opportunities/interest`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ opportunity_type: opportunityType, reference_id: referenceId, title }),
+        timeoutMs: COACH_TIMEOUT_MS,
+      }
+    ),
+
+  regenerateRoadmap: (employeeId: string) =>
+    fetchAPI<{ source: string; steps: Array<{ title: string; description: string; estimated_hours: number; phase: string }> }>(
+      `/api/career-coach/${employeeId}/roadmap/regenerate`,
+      { method: 'POST', timeoutMs: COACH_TIMEOUT_MS }
+    ),
+
+  getManagerVisible: (employeeId?: string) =>
+    fetchAPI<{ goals: ManagerVisibleGoal[] }>(
+      `/api/career-coach/manager/visible${buildQueryString({ employee_id: employeeId })}`
+    ),
+
+  postManagerComment: (employeeId: string, comment: string, endorsed = false) =>
+    fetchAPI<{ comment: ManagerCommentItem }>(`/api/career-coach/${employeeId}/manager/comment`, {
+      method: 'POST',
+      body: JSON.stringify({ comment, endorsed }),
+    }),
+
+  getBiasCheck: () =>
+    fetchAPI<BiasCheckReport>('/api/career-coach/hr/bias-check'),
 };
 
