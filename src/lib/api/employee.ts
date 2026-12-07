@@ -1,4 +1,4 @@
-import { fetchAPI, buildQueryString } from './client';
+import { fetchAPI, buildQueryString, CAREER_AI_TIMEOUT_MS } from './client';
 
 // ==================== EMPLOYEES ====================
 
@@ -44,8 +44,10 @@ export interface Skill {
   trend: string;
   ai_confidence?: number;
   verified: boolean;
+  manager_validated?: boolean;
+  evidence_id?: string;
   source: string;
-  last_updated: string;
+  last_updated?: string;
   ai_recommendation?: string;
 }
 

@@ -44,3 +44,4 @@ export function usePrivacy(employeeId?: string) {
 
   return { privacyQuery, updatePrivacy, requestDeletion };
 }
+

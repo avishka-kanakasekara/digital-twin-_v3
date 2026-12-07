@@ -13,13 +13,13 @@ export function usePeers(employeeId?: string) {
 
   const sentQuery = useQuery({
     queryKey: twinKeys.peersSent(employeeId || ''),
-    queryFn: () => employeeAPI.getSentPeerRecommendations(employeeId!),
+    queryFn: () => employeeAPI.getPeerRecommendationsSent(employeeId!),
     enabled: Boolean(employeeId),
   });
 
   const summaryQuery = useQuery({
     queryKey: twinKeys.peersSummary(employeeId || ''),
-    queryFn: () => employeeAPI.getPeerRecommendationSummary(employeeId!),
+    queryFn: () => employeeAPI.getPeerRecommendationsSummary(employeeId!),
     enabled: Boolean(employeeId),
   });
 
@@ -34,18 +34,18 @@ export function usePeers(employeeId?: string) {
 
   const giveRecommendation = useMutation({
     mutationFn: ({
-      recipientId,
+      authorId,
       payload,
     }: {
-      recipientId: string;
+      authorId: string;
       payload: {
-        author_id: string;
-        relationship: string;
-        rating: number;
-        comment: string;
-        endorsed_skills?: string[];
+        to_employee_id: string;
+        category?: string;
+        rating?: number;
+        message: string;
+        skill?: string;
       };
-    }) => employeeAPI.createPeerRecommendation(recipientId, payload),
+    }) => employeeAPI.createPeerRecommendation(authorId, payload),
     onSuccess: invalidate,
   });
 
@@ -68,3 +68,4 @@ export function usePeers(employeeId?: string) {
     endorseSkill,
   };
 }
+

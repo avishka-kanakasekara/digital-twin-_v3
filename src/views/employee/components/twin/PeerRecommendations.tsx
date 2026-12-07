@@ -45,12 +45,12 @@ export const PeerRecommendations: React.FC<PeerRecommendationsProps> = ({
     if (!recipientId || !comment.trim()) return;
     try {
       await giveRecommendation.mutateAsync({
-        recipientId,
+        authorId: employeeId,
         payload: {
-          author_id: employeeId,
-          relationship,
+          to_employee_id: recipientId,
+          category: relationship,
           rating,
-          comment: comment.trim(),
+          message: comment.trim(),
         },
       });
       setComment('');
@@ -97,14 +97,14 @@ export const PeerRecommendations: React.FC<PeerRecommendationsProps> = ({
           <StatCard
             tone="violet"
             label="Received"
-            value={summary?.total_received ?? received.length}
+            value={summary?.received_count ?? received.length}
             hint="Peer endorsements on your twin"
             icon={<HandHeart size={15} />}
           />
           <StatCard
             tone="blue"
             label="Given"
-            value={summary?.total_given ?? sent.length}
+            value={summary?.given_count ?? sent.length}
             hint="Teammates you recognized"
             icon={<Send size={15} />}
           />
@@ -252,15 +252,15 @@ export const PeerRecommendations: React.FC<PeerRecommendationsProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-slate-900">
-                    {rec.author_name || rec.from_employee_name || 'Teammate'}
+                    {rec.from_employee_name || 'Teammate'}
                   </span>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold border border-amber-200">
                     <Star size={11} /> {rec.rating}/5
                   </span>
                 </div>
-                <p className="text-slate-700 leading-relaxed">{rec.comment || rec.message}</p>
+                <p className="text-slate-700 leading-relaxed">{rec.message}</p>
                 <p className="text-[11px] text-slate-400">
-                  {rec.relationship || rec.category} ·{' '}
+                  {rec.category} ·{' '}
                   {rec.created_at ? new Date(rec.created_at).toLocaleDateString() : ''}
                 </p>
               </div>

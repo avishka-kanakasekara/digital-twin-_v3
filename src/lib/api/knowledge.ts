@@ -1,4 +1,4 @@
-import { fetchAPI } from './client';
+import { fetchAPI, API_BASE_URL } from './client';
 
 // ==================== KNOWLEDGE INTELLIGENCE ====================
 

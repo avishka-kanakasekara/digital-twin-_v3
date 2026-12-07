@@ -51,11 +51,11 @@ export const KnowledgeSources: React.FC<KnowledgeSourcesProps> = ({ employeeId }
     setUploading(true);
     setUploadError(null);
     try {
-      const res = await knowledgeAPI.uploadSync(employeeId, file, sourceType);
+      const res = await knowledgeAPI.uploadSync(employeeId, file);
       invalidateAll();
       toast.success(
         'Document processed (+25 XP)',
-        `${file.name} extracted ${res.skills_extracted ?? 0} skill proposal(s) for review.`
+        `${file.name} extracted ${res.skills_added ?? 0} skill proposal(s) for review.`
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Upload failed';
@@ -70,7 +70,7 @@ export const KnowledgeSources: React.FC<KnowledgeSourcesProps> = ({ employeeId }
   const handleReprocess = async (src: KnowledgeSource) => {
     try {
       await reprocessSource.mutateAsync(src.id);
-      toast.success('Reprocessed', `${src.name || src.filename} re-analyzed.`);
+      toast.success('Reprocessed', `${src.name} re-analyzed.`);
     } catch (err) {
       toast.error('Reprocess failed', err instanceof Error ? err.message : 'Please try again.');
     }
@@ -80,7 +80,7 @@ export const KnowledgeSources: React.FC<KnowledgeSourcesProps> = ({ employeeId }
     try {
       await deleteSource.mutateAsync(src.id);
       setConfirmDeleteId(null);
-      toast.info('Source deleted', `${src.name || src.filename} and its metadata removed.`);
+      toast.info('Source deleted', `${src.name} and its metadata removed.`);
     } catch (err) {
       toast.error('Delete failed', err instanceof Error ? err.message : 'Please try again.');
     }
@@ -230,7 +230,7 @@ export const KnowledgeSources: React.FC<KnowledgeSourcesProps> = ({ employeeId }
                     <div className="flex items-center gap-2 flex-wrap">
                       <FileText size={15} className="text-blue-600 shrink-0" />
                       <span className="text-sm font-bold text-slate-900 truncate">
-                        {src.name || src.filename || 'Document'}
+                        {src.name || 'Document'}
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
@@ -284,7 +284,7 @@ export const KnowledgeSources: React.FC<KnowledgeSourcesProps> = ({ employeeId }
                     ) : (
                       <button
                         type="button"
-                        aria-label={`Delete ${src.name || src.filename}`}
+                        aria-label={`Delete ${src.name}`}
                         onClick={() => setConfirmDeleteId(src.id)}
                         className="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"
                       >

@@ -173,9 +173,9 @@ def upsert_skill(
     norm_prof = normalize_proficiency(proficiency)
     now = datetime.now(timezone.utc).isoformat()
 
-    # AI-extracted skills require confirmation or evidence before counting as verified
+    # AI-extracted skills require employee confirmation before counting as verified
     if verified is None:
-        is_verified = norm_source != "document" or bool(evidence_id)
+        is_verified = norm_source != "document"
     else:
         is_verified = bool(verified)
 

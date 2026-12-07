@@ -47,7 +47,8 @@ def _ensure_sqlite_privacy_tables(sb: Client) -> None:
     try:
         sb.db.execute(
             """CREATE TABLE IF NOT EXISTS privacy_settings (
-                employee_id TEXT PRIMARY KEY,
+                id TEXT PRIMARY KEY,
+                employee_id TEXT UNIQUE NOT NULL,
                 settings TEXT NOT NULL DEFAULT '{}',
                 updated_at TEXT NOT NULL
             )"""
@@ -119,7 +120,7 @@ def update_privacy_settings(
         ).eq("employee_id", employee_id).execute()
     else:
         sb.table("privacy_settings").insert(
-            {"employee_id": employee_id, "settings": payload_settings, "updated_at": now}
+            {"id": employee_id, "employee_id": employee_id, "settings": payload_settings, "updated_at": now}
         ).execute()
     return current
 

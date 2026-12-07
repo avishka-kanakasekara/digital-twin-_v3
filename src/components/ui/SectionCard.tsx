@@ -37,3 +37,4 @@ export const SectionCard: React.FC<SectionCardProps> = ({
     {children}
   </section>
 );
+

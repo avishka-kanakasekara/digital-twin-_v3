@@ -41,7 +41,7 @@ export function useKnowledge(employeeId?: string) {
   });
 
   const deleteSource = useMutation({
-    mutationFn: (sourceId: string) => knowledgeAPI.delete(employeeId!, sourceId),
+    mutationFn: (sourceId: string) => knowledgeAPI.deleteSource(employeeId!, sourceId),
     onSuccess: invalidateAll,
   });
 
@@ -54,3 +54,4 @@ export function useKnowledge(employeeId?: string) {
     deleteSource,
   };
 }
+

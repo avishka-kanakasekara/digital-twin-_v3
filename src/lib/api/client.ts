@@ -84,3 +84,4 @@ export function buildQueryString(params?: Record<string, unknown>): string {
   if (filtered.length === 0) return '';
   return '?' + new URLSearchParams(filtered.map(([k, v]) => [k, String(v)])).toString();
 }
+

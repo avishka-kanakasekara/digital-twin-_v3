@@ -87,6 +87,7 @@ export interface TwinBundle {
     mandatory_due: number;
     assessments_passed: number;
     courses_completed: number;
+    paths?: number;
   }>;
   gamification: BlockEnvelope<{
     level: number;
@@ -200,3 +201,4 @@ export const twinAPI = {
       }),
     }),
 };
+

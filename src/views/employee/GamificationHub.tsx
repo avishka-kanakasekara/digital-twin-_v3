@@ -41,12 +41,12 @@ const STEP_TYPE_ICONS: Record<string, React.ReactNode> = {
 };
 
 const STEP_STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  not_started:    { label: 'Not Started',    color: 'var(--color-tertiary)', bg: 'var(--bg-main)' },
-  submitted:      { label: 'Submitted',      color: 'var(--color-warning)',  bg: '#fef3c7' },
-  evaluating:     { label: 'Evaluating…',   color: 'var(--color-warning)',  bg: '#fef3c7' },
-  passed:         { label: 'Passed ✓',       color: 'var(--color-success)',  bg: '#dcfce7' },
-  failed:         { label: 'Failed',         color: 'var(--color-danger)',   bg: '#fee2e2' },
-  manual_review:  { label: 'Under Review',   color: '#9333ea',               bg: '#f3e8ff' },
+  not_started: { label: 'Not Started', color: 'var(--color-tertiary)', bg: 'var(--bg-main)' },
+  submitted: { label: 'Submitted', color: 'var(--color-warning)', bg: '#fef3c7' },
+  evaluating: { label: 'Evaluating…', color: 'var(--color-warning)', bg: '#fef3c7' },
+  passed: { label: 'Passed ✓', color: 'var(--color-success)', bg: '#dcfce7' },
+  failed: { label: 'Failed', color: 'var(--color-danger)', bg: '#fee2e2' },
+  manual_review: { label: 'Under Review', color: '#9333ea', bg: '#f3e8ff' },
 };
 
 const defaultChallengeForm = () => ({
@@ -135,11 +135,11 @@ const CreateChallengeModal: React.FC<{ isOpen: boolean; onClose: () => void; onC
       bonus_badge: asText(generatedData.bonus_badge, '🎯') || '🎯',
       color: asText(generatedData.color, '#7c3aed') || '#7c3aed',
     }));
-    
+
     if (generatedData.steps && generatedData.steps.length > 0) {
       setSteps(generatedData.steps.map((s: any) => normalizeStep(s)));
     }
-    
+
     // Switch to manual mode for preview and edit
     setMode('manual');
     setFormError('Challenge generated! Please review and adjust the details below before saving.');
@@ -229,9 +229,9 @@ const CreateChallengeModal: React.FC<{ isOpen: boolean; onClose: () => void; onC
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Create New Challenge" maxWidthClass="max-w-2xl">
       {mode === 'ai' ? (
-        <GamificationChallengeBuilder 
-          onCancel={() => setMode('manual')} 
-          onChallengeGenerated={handleAIGenerated} 
+        <GamificationChallengeBuilder
+          onCancel={() => setMode('manual')}
+          onChallengeGenerated={handleAIGenerated}
         />
       ) : (
         <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
@@ -247,108 +247,108 @@ const CreateChallengeModal: React.FC<{ isOpen: boolean; onClose: () => void; onC
 
           {formError && <HubNotice type={formError.includes('generated') ? 'info' : 'error'} message={formError} onDismiss={() => setFormError(null)} />}
           {/* — Challenge metadata — */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2">
-            <label className="block text-xs font-bold text-secondary mb-1">Challenge Title *</label>
-            <input required type="text" className="w-full input-field" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} placeholder="e.g. Master Communicator" />
-          </div>
-          <div className="col-span-2">
-            <label className="block text-xs font-bold text-secondary mb-1">Description / Objective *</label>
-            <textarea required rows={2} className="w-full input-field resize-none" value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-secondary mb-1">Category</label>
-            <select className="w-full input-field" value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})}>
-              {['Learning','Knowledge','Skill','Innovation','Engagement','Wellness','Collaboration'].map(c => <option key={c}>{c}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-secondary mb-1">Difficulty</label>
-            <select className="w-full input-field" value={formData.difficulty} onChange={e => setFormData({...formData, difficulty: e.target.value})}>
-              {['Easy','Medium','Hard'].map(d => <option key={d}>{d}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-secondary mb-1">Type</label>
-            <select className="w-full input-field" value={formData.type} onChange={e => setFormData({...formData, type: e.target.value})}>
-              {['daily','weekly','monthly'].map(t => <option key={t}>{t}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-secondary mb-1">Deadline</label>
-            <input required type="date" className="w-full input-field" value={formData.end_date} onChange={e => setFormData({...formData, end_date: e.target.value})} />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-secondary mb-1">Bonus Badge (emoji)</label>
-            <input type="text" className="w-full input-field" value={formData.bonus_badge} onChange={e => setFormData({...formData, bonus_badge: e.target.value})} />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-secondary mb-1">Color</label>
-            <input type="color" className="w-full h-9 rounded-lg border border-[var(--border-subtle)] cursor-pointer" value={formData.color} onChange={e => setFormData({...formData, color: e.target.value})} />
-          </div>
-        </div>
-
-        {/* — XP total bar — */}
-        <div className="flex items-center justify-between p-3 rounded-lg bg-primary/5 border border-primary/20">
-          <span className="text-xs font-bold text-secondary">Total XP (auto-summed from steps)</span>
-          <span className="text-lg font-extrabold text-primary">{totalXP.toLocaleString()} XP</span>
-        </div>
-
-        {/* — Steps — */}
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-extrabold text-primary">Steps ({steps.length})</h4>
-            <button type="button" onClick={addStep} className="flex items-center gap-1 text-xs font-bold text-primary bg-primary/10 hover:bg-primary/20 px-3 py-1.5 rounded-lg transition-colors">
-              <Plus size={12} /> Add Step
-            </button>
-          </div>
-          {steps.map((step, i) => (
-            <div key={i} className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold text-primary">Step {i + 1}</span>
-                {steps.length > 1 && (
-                  <button type="button" onClick={() => removeStep(i)} className="text-danger hover:bg-danger/10 p-1 rounded-md transition-colors"><Trash2 size={12}/></button>
-                )}
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-secondary mb-1">Step Title *</label>
-                <input required type="text" className="w-full input-field" value={asText(step.title)} onChange={e => updateStep(i,'title',e.target.value)} placeholder="e.g. Write a reflection" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-secondary mb-1">Instructions — what the employee must do *</label>
-                <textarea required rows={3} className="w-full input-field resize-none text-xs" value={asText(step.instructions)} onChange={e => updateStep(i,'instructions',e.target.value)} placeholder="Describe the exact task in detail..." />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-secondary mb-1">Submission Type</label>
-                  <select className="w-full input-field" value={step.submission_type} onChange={e => updateStep(i,'submission_type',e.target.value)}>
-                    {['text','link','code','image','file'].map(t => <option key={t}>{t}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-secondary mb-1">XP for this step</label>
-                  <input type="number" min={0} className="w-full input-field" value={step.xp_value} onChange={e => updateStep(i,'xp_value',parseInt(e.target.value)||0)} />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-secondary mb-1">Evaluation Rubric — what the AI checks for *</label>
-                <textarea required rows={3} className="w-full input-field resize-none text-xs" value={asText(step.evaluation_rubric)} onChange={e => updateStep(i,'evaluation_rubric',e.target.value)} placeholder="e.g. The submission must include: 1) at least 3 specific examples, 2) a clear conclusion, 3) reference to the provided framework..." />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-secondary mb-1">Reference Material URL (optional)</label>
-                <input type="text" inputMode="url" className="w-full input-field" value={asText(step.reference_url)} onChange={e => updateStep(i,'reference_url',e.target.value)} placeholder="https://..." />
-              </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2">
+              <label className="block text-xs font-bold text-secondary mb-1">Challenge Title *</label>
+              <input required type="text" className="w-full input-field" value={formData.title} onChange={e => setFormData({ ...formData, title: e.target.value })} placeholder="e.g. Master Communicator" />
             </div>
-          ))}
-        </div>
+            <div className="col-span-2">
+              <label className="block text-xs font-bold text-secondary mb-1">Description / Objective *</label>
+              <textarea required rows={2} className="w-full input-field resize-none" value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-secondary mb-1">Category</label>
+              <select className="w-full input-field" value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })}>
+                {['Learning', 'Knowledge', 'Skill', 'Innovation', 'Engagement', 'Wellness', 'Collaboration'].map(c => <option key={c}>{c}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-secondary mb-1">Difficulty</label>
+              <select className="w-full input-field" value={formData.difficulty} onChange={e => setFormData({ ...formData, difficulty: e.target.value })}>
+                {['Easy', 'Medium', 'Hard'].map(d => <option key={d}>{d}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-secondary mb-1">Type</label>
+              <select className="w-full input-field" value={formData.type} onChange={e => setFormData({ ...formData, type: e.target.value })}>
+                {['daily', 'weekly', 'monthly'].map(t => <option key={t}>{t}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-secondary mb-1">Deadline</label>
+              <input required type="date" className="w-full input-field" value={formData.end_date} onChange={e => setFormData({ ...formData, end_date: e.target.value })} />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-secondary mb-1">Bonus Badge (emoji)</label>
+              <input type="text" className="w-full input-field" value={formData.bonus_badge} onChange={e => setFormData({ ...formData, bonus_badge: e.target.value })} />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-secondary mb-1">Color</label>
+              <input type="color" className="w-full h-9 rounded-lg border border-[var(--border-subtle)] cursor-pointer" value={formData.color} onChange={e => setFormData({ ...formData, color: e.target.value })} />
+            </div>
+          </div>
 
-        <div className="flex justify-end gap-3 pt-4 border-t border-[var(--border-subtle)] sticky bottom-0 bg-white z-10">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>Cancel</Button>
-          <Button type="submit" disabled={loading || totalXP <= 0}>
-            {loading ? 'Creating…' : `Create Challenge (${totalXP} XP)`}
-          </Button>
-        </div>
-      </form>
+          {/* — XP total bar — */}
+          <div className="flex items-center justify-between p-3 rounded-lg bg-primary/5 border border-primary/20">
+            <span className="text-xs font-bold text-secondary">Total XP (auto-summed from steps)</span>
+            <span className="text-lg font-extrabold text-primary">{totalXP.toLocaleString()} XP</span>
+          </div>
+
+          {/* — Steps — */}
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-extrabold text-primary">Steps ({steps.length})</h4>
+              <button type="button" onClick={addStep} className="flex items-center gap-1 text-xs font-bold text-primary bg-primary/10 hover:bg-primary/20 px-3 py-1.5 rounded-lg transition-colors">
+                <Plus size={12} /> Add Step
+              </button>
+            </div>
+            {steps.map((step, i) => (
+              <div key={i} className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-primary">Step {i + 1}</span>
+                  {steps.length > 1 && (
+                    <button type="button" onClick={() => removeStep(i)} className="text-danger hover:bg-danger/10 p-1 rounded-md transition-colors"><Trash2 size={12} /></button>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-secondary mb-1">Step Title *</label>
+                  <input required type="text" className="w-full input-field" value={asText(step.title)} onChange={e => updateStep(i, 'title', e.target.value)} placeholder="e.g. Write a reflection" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-secondary mb-1">Instructions — what the employee must do *</label>
+                  <textarea required rows={3} className="w-full input-field resize-none text-xs" value={asText(step.instructions)} onChange={e => updateStep(i, 'instructions', e.target.value)} placeholder="Describe the exact task in detail..." />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-secondary mb-1">Submission Type</label>
+                    <select className="w-full input-field" value={step.submission_type} onChange={e => updateStep(i, 'submission_type', e.target.value)}>
+                      {['text', 'link', 'code', 'image', 'file'].map(t => <option key={t}>{t}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-secondary mb-1">XP for this step</label>
+                    <input type="number" min={0} className="w-full input-field" value={step.xp_value} onChange={e => updateStep(i, 'xp_value', parseInt(e.target.value) || 0)} />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-secondary mb-1">Evaluation Rubric — what the AI checks for *</label>
+                  <textarea required rows={3} className="w-full input-field resize-none text-xs" value={asText(step.evaluation_rubric)} onChange={e => updateStep(i, 'evaluation_rubric', e.target.value)} placeholder="e.g. The submission must include: 1) at least 3 specific examples, 2) a clear conclusion, 3) reference to the provided framework..." />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-secondary mb-1">Reference Material URL (optional)</label>
+                  <input type="text" inputMode="url" className="w-full input-field" value={asText(step.reference_url)} onChange={e => updateStep(i, 'reference_url', e.target.value)} placeholder="https://..." />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t border-[var(--border-subtle)] sticky bottom-0 bg-white z-10">
+            <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>Cancel</Button>
+            <Button type="submit" disabled={loading || totalXP <= 0}>
+              {loading ? 'Creating…' : `Create Challenge (${totalXP} XP)`}
+            </Button>
+          </div>
+        </form>
       )}
     </Modal>
   );
@@ -563,13 +563,13 @@ const ChallengeDetailDrawer: React.FC<{
                     ))}
                   </div>
                 )}
-                
+
                 {/* Strengths & Improvements */}
                 {(evalResult.strengths?.length > 0 || evalResult.improvements?.length > 0) && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 pt-4 border-t border-[var(--border-subtle)]">
                     {evalResult.strengths?.length > 0 && (
                       <div>
-                        <h5 className="text-[10px] font-bold text-success uppercase tracking-wider mb-2 flex items-center gap-1"><CheckCircle2 size={12}/> Strengths</h5>
+                        <h5 className="text-[10px] font-bold text-success uppercase tracking-wider mb-2 flex items-center gap-1"><CheckCircle2 size={12} /> Strengths</h5>
                         <ul className="text-xs text-secondary space-y-1 pl-4 list-disc marker:text-success">
                           {evalResult.strengths.map((s: string, i: number) => <li key={i}>{s}</li>)}
                         </ul>
@@ -577,7 +577,7 @@ const ChallengeDetailDrawer: React.FC<{
                     )}
                     {evalResult.improvements?.length > 0 && (
                       <div>
-                        <h5 className="text-[10px] font-bold text-warning uppercase tracking-wider mb-2 flex items-center gap-1"><AlertCircle size={12}/> Areas to Improve</h5>
+                        <h5 className="text-[10px] font-bold text-warning uppercase tracking-wider mb-2 flex items-center gap-1"><AlertCircle size={12} /> Areas to Improve</h5>
                         <ul className="text-xs text-secondary space-y-1 pl-4 list-disc marker:text-warning">
                           {evalResult.improvements.map((s: string, i: number) => <li key={i}>{s}</li>)}
                         </ul>
@@ -660,7 +660,7 @@ const ChallengeDetailDrawer: React.FC<{
                     disabled={submitting || uploading}
                   />
                 )}
-                
+
                 {/* Hints Section */}
                 <div className="flex flex-col gap-2 mt-2">
                   {hintData && (
@@ -678,9 +678,9 @@ const ChallengeDetailDrawer: React.FC<{
                     </div>
                   )}
                   {(!hintData || hintData.level < 3) && (
-                    <button 
-                      type="button" 
-                      onClick={handleGetHint} 
+                    <button
+                      type="button"
+                      onClick={handleGetHint}
                       disabled={loadingHint || submitting || uploading}
                       className="self-start text-xs font-bold text-purple-600 hover:text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5"
                     >
@@ -731,7 +731,7 @@ const ChallengeDetailDrawer: React.FC<{
                 <span className="text-[10px] font-bold text-secondary bg-[var(--bg-main)] border border-[var(--border-subtle)] px-2 py-1 rounded-md">{detail.type}</span>
                 <span className="text-[10px] font-bold text-secondary bg-[var(--bg-main)] border border-[var(--border-subtle)] px-2 py-1 rounded-md">{detail.category}</span>
                 <span className="text-[10px] font-bold text-success bg-success/10 border border-success/20 px-2 py-1 rounded-md">Total: {detail.total_xp} XP</span>
-                <span className="text-[10px] font-bold text-tertiary bg-[var(--bg-main)] border border-[var(--border-subtle)] px-2 py-1 rounded-md"><Calendar size={9} className="inline mr-1"/>{detail.days_left}d left</span>
+                <span className="text-[10px] font-bold text-tertiary bg-[var(--bg-main)] border border-[var(--border-subtle)] px-2 py-1 rounded-md"><Calendar size={9} className="inline mr-1" />{detail.days_left}d left</span>
               </div>
               {/* Progress bar */}
               <div className="mt-4">
@@ -1146,13 +1146,13 @@ const AdminVerifications: React.FC<{ refreshKey: number, onVerified: () => void 
               <span className="text-[10px] font-bold text-success bg-success/10 px-2 py-0.5 rounded-md mt-1 inline-block">+{p.challenges?.xp_reward} XP pending</span>
             </div>
             <div className="gh-admin-actions">
-              <button 
+              <button
                 onClick={() => handleVerify(p.employee_id, p.challenge_id, false)}
                 className="py-1.5 px-3 text-xs font-bold text-danger bg-danger/10 hover:bg-danger/20 rounded-md transition-colors border border-danger/20"
               >
                 Reject
               </button>
-              <button 
+              <button
                 onClick={() => handleVerify(p.employee_id, p.challenge_id, true)}
                 className="py-1.5 px-3 text-xs font-bold text-white bg-success hover:bg-success/90 rounded-md transition-colors shadow-sm"
               >
@@ -1234,46 +1234,45 @@ const RewardStore: React.FC = () => {
     <div className="flex flex-col gap-4">
       {claimError && <HubNotice type="error" message={claimError} onDismiss={() => setClaimError(null)} />}
       <div className="gh-reward-grid">
-      {rewards.map((reward) => {
-        const isClaimed = claimed.has(reward.id);
-        const canAfford = playerXP >= reward.cost;
-        return (
-          <div
-            key={reward.id}
-            className={`gh-reward-card ${!reward.available ? 'opacity-60' : ''}`}
-          >
-            <div className="gh-reward-card__top">
-              <div className="gh-reward-card__emoji">{reward.emoji}</div>
-              <span className={`gh-reward-card__cost ${canAfford ? 'gh-reward-card__cost--afford' : ''}`}>
-                {reward.cost.toLocaleString()} XP
-              </span>
-            </div>
-            <h4 className="gh-reward-card__name">{reward.name}</h4>
-            <p className="gh-reward-card__desc">{reward.description}</p>
-            <button
-              type="button"
-              onClick={() => {
-                if (reward.available && canAfford && !isClaimed && currentEmployee) {
-                  gamificationAPI.claimReward(currentEmployee.id, reward.id)
-                    .then((res) => {
-                      setClaimed(prev => new Set([...prev, reward.id]));
-                      if (res?.xp_remaining != null) setPlayerXP(res.xp_remaining);
-                    })
-                    .catch((err) => setClaimError(err.message || 'Redeem failed'));
-                }
-              }}
-              disabled={!reward.available || !canAfford || isClaimed}
-              className={`gh-reward-btn ${
-                isClaimed ? 'gh-reward-btn--claimed' :
-                !reward.available || !canAfford ? 'gh-reward-btn--disabled' :
-                'gh-reward-btn--primary'
-              }`}
+        {rewards.map((reward) => {
+          const isClaimed = claimed.has(reward.id);
+          const canAfford = playerXP >= reward.cost;
+          return (
+            <div
+              key={reward.id}
+              className={`gh-reward-card ${!reward.available ? 'opacity-60' : ''}`}
             >
-              {isClaimed ? <><CheckCircle2 size={14}/> Claimed</> : !reward.available ? 'Unavailable' : !canAfford ? 'Need More XP' : 'Redeem Reward'}
-            </button>
-          </div>
-        );
-      })}
+              <div className="gh-reward-card__top">
+                <div className="gh-reward-card__emoji">{reward.emoji}</div>
+                <span className={`gh-reward-card__cost ${canAfford ? 'gh-reward-card__cost--afford' : ''}`}>
+                  {reward.cost.toLocaleString()} XP
+                </span>
+              </div>
+              <h4 className="gh-reward-card__name">{reward.name}</h4>
+              <p className="gh-reward-card__desc">{reward.description}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (reward.available && canAfford && !isClaimed && currentEmployee) {
+                    gamificationAPI.claimReward(currentEmployee.id, reward.id)
+                      .then((res) => {
+                        setClaimed(prev => new Set([...prev, reward.id]));
+                        if (res?.xp_remaining != null) setPlayerXP(res.xp_remaining);
+                      })
+                      .catch((err) => setClaimError(err.message || 'Redeem failed'));
+                  }
+                }}
+                disabled={!reward.available || !canAfford || isClaimed}
+                className={`gh-reward-btn ${isClaimed ? 'gh-reward-btn--claimed' :
+                    !reward.available || !canAfford ? 'gh-reward-btn--disabled' :
+                      'gh-reward-btn--primary'
+                  }`}
+              >
+                {isClaimed ? <><CheckCircle2 size={14} /> Claimed</> : !reward.available ? 'Unavailable' : !canAfford ? 'Need More XP' : 'Redeem Reward'}
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -1297,12 +1296,12 @@ export const GamificationHub: React.FC = () => {
   };
 
   const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
-    { id: 'for_you',       label: 'For You',       icon: <Sparkles size={14} /> },
-    { id: 'overview',      label: 'Overview',      icon: <Star size={14} /> },
-    { id: 'leaderboard',   label: 'Leaderboard',   icon: <Crown size={14} /> },
-    { id: 'challenges',    label: 'Challenges',    icon: <Target size={14} /> },
-    { id: 'achievements',  label: 'Achievements',  icon: <Award size={14} /> },
-    { id: 'store',         label: 'Reward Store',  icon: <Gift size={14} /> },
+    { id: 'for_you', label: 'For You', icon: <Sparkles size={14} /> },
+    { id: 'overview', label: 'Overview', icon: <Star size={14} /> },
+    { id: 'leaderboard', label: 'Leaderboard', icon: <Crown size={14} /> },
+    { id: 'challenges', label: 'Challenges', icon: <Target size={14} /> },
+    { id: 'achievements', label: 'Achievements', icon: <Award size={14} /> },
+    { id: 'store', label: 'Reward Store', icon: <Gift size={14} /> },
   ];
 
   return (
@@ -1331,111 +1330,111 @@ export const GamificationHub: React.FC = () => {
           </div>
         </div>
 
-      <XPProgressBar />
+        <XPProgressBar />
 
-      {hubNotice && (
-        <HubNotice type={hubNotice.type} message={hubNotice.message} onDismiss={() => setHubNotice(null)} />
-      )}
+        {hubNotice && (
+          <HubNotice type={hubNotice.type} message={hubNotice.message} onDismiss={() => setHubNotice(null)} />
+        )}
 
-      {activeTab === 'for_you' && (
-        <div className="gh-overview-grid">
-          <div className="gh-stack">
-            <GamificationRecommendations onOpenChallenge={setSelectedChallengeId} />
+        {activeTab === 'for_you' && (
+          <div className="gh-overview-grid">
+            <div className="gh-stack">
+              <GamificationRecommendations onOpenChallenge={setSelectedChallengeId} />
+            </div>
+            <div className="gh-stack">
+              <GamificationMomentum
+                refreshKey={refreshChallengesKey}
+                onOpenChallenge={setSelectedChallengeId}
+              />
+            </div>
           </div>
-          <div className="gh-stack">
-            <GamificationMomentum
-              refreshKey={refreshChallengesKey}
-              onOpenChallenge={setSelectedChallengeId}
-            />
-          </div>
-        </div>
-      )}
+        )}
 
-      {activeTab === 'overview' && (
-        <div className="gh-overview-grid">
+        {activeTab === 'overview' && (
+          <div className="gh-overview-grid">
+            <div className="gh-stack">
+              <Card glass={false} className="glass-panel gh-section">
+                <SectionHead icon={<Target size={20} />} title="Active challenges" subtitle="Complete steps to earn XP and badges" />
+                <Challenges refreshKey={refreshChallengesKey} onOpenDetail={setSelectedChallengeId} />
+              </Card>
+
+              <Card glass={false} className="glass-panel gh-section">
+                <SectionHead
+                  icon={<Award size={20} />}
+                  title="Recent achievements"
+                  subtitle="Badges unlocked from your activity"
+                  action={<button type="button" className="gh-link-btn" onClick={() => setActiveTab('achievements')}>View all</button>}
+                />
+                <AchievementGallery />
+              </Card>
+            </div>
+
+            <div className="gh-stack">
+              <Card glass={false} className="glass-panel gh-section">
+                <SectionHead icon={<Crown size={20} />} title="Top leaderboard" subtitle="Company-wide XP rankings" />
+                <Leaderboard />
+              </Card>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'leaderboard' && (
+          <Card glass={false} className="glass-panel gh-section">
+            <SectionHead icon={<Crown size={20} />} title="Company leaderboard" subtitle="See how you rank against peers" />
+            <Leaderboard />
+          </Card>
+        )}
+
+        {activeTab === 'challenges' && (
           <div className="gh-stack">
-            <Card glass={false} className="glass-panel gh-section">
-              <SectionHead icon={<Target size={20} />} title="Active challenges" subtitle="Complete steps to earn XP and badges" />
-              <Challenges refreshKey={refreshChallengesKey} onOpenDetail={setSelectedChallengeId} />
-            </Card>
+            <AdminManualReviews refreshKey={refreshChallengesKey} onReviewed={bumpRefresh} />
+            <AdminVerifications refreshKey={refreshChallengesKey} onVerified={bumpRefresh} />
 
             <Card glass={false} className="glass-panel gh-section">
               <SectionHead
-                icon={<Award size={20} />}
-                title="Recent achievements"
-                subtitle="Badges unlocked from your activity"
-                action={<button type="button" className="gh-link-btn" onClick={() => setActiveTab('achievements')}>View all</button>}
+                icon={<Target size={20} />}
+                title="All active challenges"
+                subtitle="Multi-step challenges with AI evaluation"
+                action={
+                  <Button size="sm" onClick={() => setShowCreateChallenge(true)} className="flex items-center gap-2">
+                    <Plus size={16} /> New challenge
+                  </Button>
+                }
               />
-              <AchievementGallery />
+              <Challenges singleColumn refreshKey={refreshChallengesKey} onOpenDetail={setSelectedChallengeId} />
+
+              <CreateChallengeModal
+                isOpen={showCreateChallenge}
+                onClose={() => setShowCreateChallenge(false)}
+                onCreated={bumpRefresh}
+                onNotice={showNotice}
+              />
             </Card>
           </div>
+        )}
 
-          <div className="gh-stack">
-            <Card glass={false} className="glass-panel gh-section">
-              <SectionHead icon={<Crown size={20} />} title="Top leaderboard" subtitle="Company-wide XP rankings" />
-              <Leaderboard />
-            </Card>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'leaderboard' && (
-        <Card glass={false} className="glass-panel gh-section">
-          <SectionHead icon={<Crown size={20} />} title="Company leaderboard" subtitle="See how you rank against peers" />
-          <Leaderboard />
-        </Card>
-      )}
-
-      {activeTab === 'challenges' && (
-        <div className="gh-stack">
-          <AdminManualReviews refreshKey={refreshChallengesKey} onReviewed={bumpRefresh} />
-          <AdminVerifications refreshKey={refreshChallengesKey} onVerified={bumpRefresh} />
-
+        {activeTab === 'achievements' && (
           <Card glass={false} className="glass-panel gh-section">
-            <SectionHead
-              icon={<Target size={20} />}
-              title="All active challenges"
-              subtitle="Multi-step challenges with AI evaluation"
-              action={
-                <Button size="sm" onClick={() => setShowCreateChallenge(true)} className="flex items-center gap-2">
-                  <Plus size={16} /> New challenge
-                </Button>
-              }
-            />
-            <Challenges singleColumn refreshKey={refreshChallengesKey} onOpenDetail={setSelectedChallengeId} />
-
-            <CreateChallengeModal
-              isOpen={showCreateChallenge}
-              onClose={() => setShowCreateChallenge(false)}
-              onCreated={bumpRefresh}
-              onNotice={showNotice}
-            />
+            <SectionHead icon={<Award size={20} />} title="Achievement gallery" subtitle="Collect badges as you grow" />
+            <AchievementGallery />
           </Card>
-        </div>
-      )}
+        )}
 
-      {activeTab === 'achievements' && (
-        <Card glass={false} className="glass-panel gh-section">
-          <SectionHead icon={<Award size={20} />} title="Achievement gallery" subtitle="Collect badges as you grow" />
-          <AchievementGallery />
-        </Card>
-      )}
+        {activeTab === 'store' && (
+          <Card glass={false} className="glass-panel gh-section">
+            <SectionHead icon={<Gift size={20} />} title="Reward store" subtitle="Spend XP on perks and experiences" />
+            <RewardStore />
+          </Card>
+        )}
 
-      {activeTab === 'store' && (
-        <Card glass={false} className="glass-panel gh-section">
-          <SectionHead icon={<Gift size={20} />} title="Reward store" subtitle="Spend XP on perks and experiences" />
-          <RewardStore />
-        </Card>
-      )}
-
-      {selectedChallengeId && currentEmployee && (
-        <ChallengeDetailDrawer
-          challengeId={selectedChallengeId}
-          employeeId={currentEmployee.id}
-          onClose={() => setSelectedChallengeId(null)}
-          onProgressUpdate={bumpRefresh}
-        />
-      )}
+        {selectedChallengeId && currentEmployee && (
+          <ChallengeDetailDrawer
+            challengeId={selectedChallengeId}
+            employeeId={currentEmployee.id}
+            onClose={() => setSelectedChallengeId(null)}
+            onProgressUpdate={bumpRefresh}
+          />
+        )}
       </div>
     </EmployeeHubShell>
   );

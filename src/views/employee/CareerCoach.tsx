@@ -716,504 +716,504 @@ export const CareerCoach: React.FC = () => {
       onRetry={load}
     >
       <div className="career-coach">
-      {error && (
-        <div className="cc-alert">
-          <AlertCircle size={16} /> {error}
-        </div>
-      )}
-      {notice && (
-        <div className="cc-toast">
-          <CheckCircle2 size={16} /> {notice}
-        </div>
-      )}
+        {error && (
+          <div className="cc-alert">
+            <AlertCircle size={16} /> {error}
+          </div>
+        )}
+        {notice && (
+          <div className="cc-toast">
+            <CheckCircle2 size={16} /> {notice}
+          </div>
+        )}
 
-      <section className="cc-hero">
-        <div className="cc-card cc-stat">
-          <Ring pct={readiness.pct} />
-          <div>
-            <h4>Readiness</h4>
-            <strong>
-              {readiness.met} of {readiness.total} skills at the bar
-            </strong>
-            <p className="cc-muted">
-              {readiness.pct > readiness.start_pct ? `Up from ${readiness.start_pct}% when you started.` : `${readiness.total - readiness.met} skill${readiness.total - readiness.met === 1 ? '' : 's'} left to build.`}
-            </p>
-          </div>
-        </div>
-
-        <div className="cc-card cc-stat cc-stat--col">
-          <div className="cc-stat__row">
-            <h4>Timeline</h4>
-            <span className={`cc-pill cc-pill--${pace.tone}`}>{pace.label}</span>
-          </div>
-          <div className="cc-dates">
+        <section className="cc-hero">
+          <div className="cc-card cc-stat">
+            <Ring pct={readiness.pct} />
             <div>
-              <span className="cc-muted">Projected</span>
-              <strong>{fmtDate(timeline.projected_finish)}</strong>
-            </div>
-            <div>
-              <span className="cc-muted">Your target</span>
-              <strong>{fmtDate(timeline.target_date)}</strong>
-            </div>
-          </div>
-          <div className="cc-stat__row">
-            <Stepper
-              value={settings.hours_per_week}
-              min={1}
-              max={20}
-              suffix="h / week"
-              disabled={busy}
-              onChange={(value) => run(() => careerCoachAPI.updateSettings(employeeId, { hours_per_week: value }))}
-            />
-            <span className="cc-muted" title="Hours of milestone work still open. Milestones close on finished courses, evidence, and confirmed levels.">
-              {fmtHours(timeline.remaining_hours)} of milestones open
-            </span>
-          </div>
-          {timeline.pace === 'at_risk' && timeline.hours_per_week_needed && (
-            <p className="cc-hint">
-              {timeline.hours_per_week_needed <= 20 ? (
-                <>
-                  Give it <strong>{timeline.hours_per_week_needed}h a week</strong> to land on your target date.{' '}
-                  <button type="button" disabled={busy} onClick={() => run(() => careerCoachAPI.updateSettings(employeeId, { hours_per_week: timeline.hours_per_week_needed! }), 'Weekly hours updated.')}>
-                    Use {timeline.hours_per_week_needed}h
-                  </button>
-                </>
-              ) : (
-                <>Your target needs more than 20h a week. Move the date for a realistic plan.</>
-              )}
-            </p>
-          )}
-        </div>
-
-        <div className="cc-card cc-stat cc-stat--col">
-          <div className="cc-stat__row">
-            <h4>Momentum</h4>
-            {momentum.streak_weeks > 0 && (
-              <span className="cc-pill cc-pill--good">
-                <Flame size={12} /> {momentum.streak_weeks}-week streak
-              </span>
-            )}
-            {momentum.stalled && momentum.streak_weeks === 0 && (
-              <span className="cc-pill cc-pill--warn">{momentum.last_activity ? `Quiet for ${momentum.days_since_activity} days` : 'Not started'}</span>
-            )}
-          </div>
-          <div className="cc-dates">
-            <div>
-              <span className="cc-muted">This week</span>
+              <h4>Readiness</h4>
               <strong>
-                {fmtHours(momentum.hours_this_week)} <small>of {settings.hours_per_week}h</small>
+                {readiness.met} of {readiness.total} skills at the bar
               </strong>
-            </div>
-            <div>
-              <span className="cc-muted">Last 4 weeks</span>
-              <strong>{fourWeekPct}% <small>of plan</small></strong>
-            </div>
-          </div>
-          <div className="cc-stat__row">
-            <span className="cc-muted">{daysAgo(momentum.days_since_activity)}</span>
-            <Button size="sm" onClick={() => openCheckin()}>
-              <Plus size={13} className="mr-1" /> Log hours
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      {plan.this_week && plan.this_week.length > 0 && (
-        <section className="cc-week">
-          <h2>This week</h2>
-          <div className="cc-week__grid">
-            {plan.this_week.map((action) => (
-              <button key={action.id} type="button" className={`cc-action cc-action--${action.kind}`} onClick={() => doAction(action)} disabled={busy}>
-                <span className="cc-action__icon">
-                  {action.kind === 'learning' && <BookOpen size={18} />}
-                  {action.kind === 'evidence' && <Hammer size={18} />}
-                  {action.kind === 'assessment' && <ClipboardCheck size={18} />}
-                  {action.kind === 'mentor' && <UserPlus size={18} />}
-                  {action.kind === 'checkin' && <Timer size={18} />}
-                </span>
-                <span className="cc-action__text">
-                  <strong>{action.title}</strong>
-                  <span>{action.detail}</span>
-                </span>
-                <ArrowRight size={16} className="cc-action__go" />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <nav className="cc-tabs" role="tablist">
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={`cc-tab ${tab === id ? 'cc-tab--on' : ''}`} onClick={() => setTab(id)}>
-            <Icon size={15} /> {label}
-          </button>
-        ))}
-      </nav>
-
-      {tab === 'plan' && (
-        <section className="cc-card">
-          <MarketPanel market={plan.market} role={plan.goal.target_role} busy={researching} onRefresh={refreshMarket} />
-          {openMilestones.length === 0 ? (
-            <div className="cc-empty">
-              <CheckCircle2 size={28} />
-              <h3>Every required skill is at the bar</h3>
-              <p className="cc-muted">Share your plan with your manager and look at the open roles under People & roles.</p>
-            </div>
-          ) : (
-            <p className="cc-muted cc-plan-intro">
-              Built from what employers ask of {plan.goal.target_role} today and the skills already in your Skill DNA. One skill at a time, biggest gap first. Each skill closes in three steps: learn it, use it in real work, then get the new level confirmed.
-            </p>
-          )}
-          <div className="cc-milestones">
-            {[...openMilestones, ...doneMilestones].map((milestone, index) => (
-              <MilestoneCard
-                key={milestone.gap_id}
-                milestone={milestone}
-                index={index}
-                busy={busy}
-                onLearn={openLearning}
-                onEvidence={openEvidence}
-                onReopen={(phase) => run(() => careerCoachAPI.reopenStep(employeeId, phase.id), 'Step reopened.')}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {tab === 'skills' && (
-        <section className="cc-card">
-          <MarketPanel market={plan.market} role={plan.goal.target_role} busy={researching} onRefresh={refreshMarket} />
-          <p className="cc-muted cc-plan-intro">
-            What {plan.goal.target_role} asks for, measured against your Skill DNA on a 0–10 scale.
-            {plan.unused_profile_skills ? ` ${plan.unused_profile_skills} other profile skill${plan.unused_profile_skills === 1 ? ' is' : 's are'} outside this role's bar.` : ''}
-          </p>
-          <div className="cc-bar-list">
-            {(plan.requirements || []).map((row) => (
-              <div key={row.requirement} className={`cc-bar-row ${row.gap === 0 ? 'is-met' : ''}`}>
-                <div className="cc-bar-row__name">
-                  {row.gap === 0 ? <CheckCircle2 size={16} className="cc-status--done" /> : <Circle size={16} className="cc-status" />}
-                  <div>
-                    <strong>{row.skill}</strong>
-                    <span className="cc-muted">
-                      {row.category}
-                      {row.recorded_as && row.recorded_as !== row.skill ? ` · from your ${row.recorded_as}` : ''}
-                    </span>
-                  </div>
-                </div>
-                <LevelBar current={row.current} required={row.required} />
-                <div className="cc-bar-row__why">
-                  <p className="cc-muted">{row.why}</p>
-                  {row.market_signal && <p className="cc-signal">“{row.market_signal}”</p>}
-                  {row.gap > 0 && row.related && row.related.length > 0 && (
-                    <p className="cc-muted">Related in your Skill DNA: {row.related.join(', ')}. These help; the role asks for {row.skill} directly.</p>
-                  )}
-                  {row.gap > 0 && row.proof && (
-                    <p className="cc-muted">
-                      <strong>Accepted proof:</strong> {row.proof}
-                    </p>
-                  )}
-                  {row.gap > 0 && <Resources items={row.resources} />}
-                </div>
-                <div className="cc-bar-row__cta">
-                  {row.gap > 0 ? (
-                    <Button size="sm" variant="ghost" onClick={() => navigate(gapLink(row.gap_id, row.skill))}>
-                      Close in Learning <ArrowRight size={13} className="ml-1" />
-                    </Button>
-                  ) : (
-                    <span className="cc-pill cc-pill--good">At the bar</span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {tab === 'people' && (
-        <div className="cc-two">
-          <section className="cc-card">
-            <h3 className="cc-card__title">
-              <UserPlus size={16} /> Colleagues already at the bar
-            </h3>
-            {(plan.mentors || []).length === 0 ? (
               <p className="cc-muted">
-                Nobody in the directory has {openMilestones.map((m) => m.skill).join(' or ') || 'these skills'} recorded at the required level yet. Ask your manager who
-                owns this work today; they are the best first conversation.
+                {readiness.pct > readiness.start_pct ? `Up from ${readiness.start_pct}% when you started.` : `${readiness.total - readiness.met} skill${readiness.total - readiness.met === 1 ? '' : 's'} left to build.`}
               </p>
+            </div>
+          </div>
+
+          <div className="cc-card cc-stat cc-stat--col">
+            <div className="cc-stat__row">
+              <h4>Timeline</h4>
+              <span className={`cc-pill cc-pill--${pace.tone}`}>{pace.label}</span>
+            </div>
+            <div className="cc-dates">
+              <div>
+                <span className="cc-muted">Projected</span>
+                <strong>{fmtDate(timeline.projected_finish)}</strong>
+              </div>
+              <div>
+                <span className="cc-muted">Your target</span>
+                <strong>{fmtDate(timeline.target_date)}</strong>
+              </div>
+            </div>
+            <div className="cc-stat__row">
+              <Stepper
+                value={settings.hours_per_week}
+                min={1}
+                max={20}
+                suffix="h / week"
+                disabled={busy}
+                onChange={(value) => run(() => careerCoachAPI.updateSettings(employeeId, { hours_per_week: value }))}
+              />
+              <span className="cc-muted" title="Hours of milestone work still open. Milestones close on finished courses, evidence, and confirmed levels.">
+                {fmtHours(timeline.remaining_hours)} of milestones open
+              </span>
+            </div>
+            {timeline.pace === 'at_risk' && timeline.hours_per_week_needed && (
+              <p className="cc-hint">
+                {timeline.hours_per_week_needed <= 20 ? (
+                  <>
+                    Give it <strong>{timeline.hours_per_week_needed}h a week</strong> to land on your target date.{' '}
+                    <button type="button" disabled={busy} onClick={() => run(() => careerCoachAPI.updateSettings(employeeId, { hours_per_week: timeline.hours_per_week_needed! }), 'Weekly hours updated.')}>
+                      Use {timeline.hours_per_week_needed}h
+                    </button>
+                  </>
+                ) : (
+                  <>Your target needs more than 20h a week. Move the date for a realistic plan.</>
+                )}
+              </p>
+            )}
+          </div>
+
+          <div className="cc-card cc-stat cc-stat--col">
+            <div className="cc-stat__row">
+              <h4>Momentum</h4>
+              {momentum.streak_weeks > 0 && (
+                <span className="cc-pill cc-pill--good">
+                  <Flame size={12} /> {momentum.streak_weeks}-week streak
+                </span>
+              )}
+              {momentum.stalled && momentum.streak_weeks === 0 && (
+                <span className="cc-pill cc-pill--warn">{momentum.last_activity ? `Quiet for ${momentum.days_since_activity} days` : 'Not started'}</span>
+              )}
+            </div>
+            <div className="cc-dates">
+              <div>
+                <span className="cc-muted">This week</span>
+                <strong>
+                  {fmtHours(momentum.hours_this_week)} <small>of {settings.hours_per_week}h</small>
+                </strong>
+              </div>
+              <div>
+                <span className="cc-muted">Last 4 weeks</span>
+                <strong>{fourWeekPct}% <small>of plan</small></strong>
+              </div>
+            </div>
+            <div className="cc-stat__row">
+              <span className="cc-muted">{daysAgo(momentum.days_since_activity)}</span>
+              <Button size="sm" onClick={() => openCheckin()}>
+                <Plus size={13} className="mr-1" /> Log hours
+              </Button>
+            </div>
+          </div>
+        </section>
+
+        {plan.this_week && plan.this_week.length > 0 && (
+          <section className="cc-week">
+            <h2>This week</h2>
+            <div className="cc-week__grid">
+              {plan.this_week.map((action) => (
+                <button key={action.id} type="button" className={`cc-action cc-action--${action.kind}`} onClick={() => doAction(action)} disabled={busy}>
+                  <span className="cc-action__icon">
+                    {action.kind === 'learning' && <BookOpen size={18} />}
+                    {action.kind === 'evidence' && <Hammer size={18} />}
+                    {action.kind === 'assessment' && <ClipboardCheck size={18} />}
+                    {action.kind === 'mentor' && <UserPlus size={18} />}
+                    {action.kind === 'checkin' && <Timer size={18} />}
+                  </span>
+                  <span className="cc-action__text">
+                    <strong>{action.title}</strong>
+                    <span>{action.detail}</span>
+                  </span>
+                  <ArrowRight size={16} className="cc-action__go" />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <nav className="cc-tabs" role="tablist">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={`cc-tab ${tab === id ? 'cc-tab--on' : ''}`} onClick={() => setTab(id)}>
+              <Icon size={15} /> {label}
+            </button>
+          ))}
+        </nav>
+
+        {tab === 'plan' && (
+          <section className="cc-card">
+            <MarketPanel market={plan.market} role={plan.goal.target_role} busy={researching} onRefresh={refreshMarket} />
+            {openMilestones.length === 0 ? (
+              <div className="cc-empty">
+                <CheckCircle2 size={28} />
+                <h3>Every required skill is at the bar</h3>
+                <p className="cc-muted">Share your plan with your manager and look at the open roles under People & roles.</p>
+              </div>
             ) : (
-              <div className="cc-people">
-                {plan.mentors!.map((mentor) => (
-                  <div key={`${mentor.employee_id}-${mentor.skill}`} className="cc-person">
-                    <span className="cc-avatar">{mentor.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
+              <p className="cc-muted cc-plan-intro">
+                Built from what employers ask of {plan.goal.target_role} today and the skills already in your Skill DNA. One skill at a time, biggest gap first. Each skill closes in three steps: learn it, use it in real work, then get the new level confirmed.
+              </p>
+            )}
+            <div className="cc-milestones">
+              {[...openMilestones, ...doneMilestones].map((milestone, index) => (
+                <MilestoneCard
+                  key={milestone.gap_id}
+                  milestone={milestone}
+                  index={index}
+                  busy={busy}
+                  onLearn={openLearning}
+                  onEvidence={openEvidence}
+                  onReopen={(phase) => run(() => careerCoachAPI.reopenStep(employeeId, phase.id), 'Step reopened.')}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {tab === 'skills' && (
+          <section className="cc-card">
+            <MarketPanel market={plan.market} role={plan.goal.target_role} busy={researching} onRefresh={refreshMarket} />
+            <p className="cc-muted cc-plan-intro">
+              What {plan.goal.target_role} asks for, measured against your Skill DNA on a 0–10 scale.
+              {plan.unused_profile_skills ? ` ${plan.unused_profile_skills} other profile skill${plan.unused_profile_skills === 1 ? ' is' : 's are'} outside this role's bar.` : ''}
+            </p>
+            <div className="cc-bar-list">
+              {(plan.requirements || []).map((row) => (
+                <div key={row.requirement} className={`cc-bar-row ${row.gap === 0 ? 'is-met' : ''}`}>
+                  <div className="cc-bar-row__name">
+                    {row.gap === 0 ? <CheckCircle2 size={16} className="cc-status--done" /> : <Circle size={16} className="cc-status" />}
                     <div>
-                      <strong>{mentor.name}</strong>
-                      <span className="cc-muted">{[mentor.role, mentor.department].filter(Boolean).join(' · ')}</span>
-                      <span className="cc-pill">
-                        {mentor.recorded_as} {mentor.level}/10
+                      <strong>{row.skill}</strong>
+                      <span className="cc-muted">
+                        {row.category}
+                        {row.recorded_as && row.recorded_as !== row.skill ? ` · from your ${row.recorded_as}` : ''}
                       </span>
                     </div>
-                    <Button
-                      size="sm"
-                      variant={mentor.intro_requested ? 'ghost' : 'primary'}
-                      disabled={busy || mentor.intro_requested}
-                      onClick={() => run(() => careerCoachAPI.requestIntro(employeeId, mentor.employee_id, mentor.skill), `Introduction to ${mentor.name} requested.`)}
-                    >
-                      {mentor.intro_requested ? 'Requested' : 'Ask for intro'}
-                    </Button>
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
-          <section className="cc-card">
-            <h3 className="cc-card__title">
-              <Briefcase size={16} /> Open roles and your fit
-            </h3>
-            {(plan.opportunities || []).length === 0 ? (
-              <p className="cc-muted">
-                No internal roles are open right now. Openings appear here with your fit as soon as HR lists them.
-              </p>
-            ) : (
-              <div className="cc-roles">
-                {plan.opportunities!.map((role) => (
-                  <div key={role.role_id} className="cc-role">
-                    <div className="cc-role__head">
-                      <div>
-                        <strong>{role.title}</strong>
-                        <span className="cc-muted">
-                          {role.department}
-                          {role.same_track ? ' · same track as your goal' : ''}
-                        </span>
-                      </div>
-                      <span className={`cc-fit ${role.overall_fit_pct >= 80 ? 'cc-fit--high' : ''}`}>{role.overall_fit_pct}%</span>
-                    </div>
-                    <div className="cc-progress">
-                      <div style={{ width: `${role.overall_fit_pct}%` }} />
-                    </div>
-                    <p className="cc-muted">
-                      {role.missing_requirements.length ? `Missing: ${role.missing_requirements.slice(0, 3).join(', ')}` : 'You meet every listed requirement.'}
-                    </p>
+                  <LevelBar current={row.current} required={row.required} />
+                  <div className="cc-bar-row__why">
+                    <p className="cc-muted">{row.why}</p>
+                    {row.market_signal && <p className="cc-signal">“{row.market_signal}”</p>}
+                    {row.gap > 0 && row.related && row.related.length > 0 && (
+                      <p className="cc-muted">Related in your Skill DNA: {row.related.join(', ')}. These help; the role asks for {row.skill} directly.</p>
+                    )}
+                    {row.gap > 0 && row.proof && (
+                      <p className="cc-muted">
+                        <strong>Accepted proof:</strong> {row.proof}
+                      </p>
+                    )}
+                    {row.gap > 0 && <Resources items={row.resources} />}
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      )}
-
-      {tab === 'manager' && (
-        <section className="cc-card cc-manager">
-          <div className="cc-manager__head">
-            <div>
-              <h3 className="cc-card__title">
-                <Briefcase size={16} /> Talking points for your next one-to-one
-              </h3>
-              <p className="cc-muted">
-                {plan.manager ? `For ${plan.manager.name}${plan.manager.role ? `, ${plan.manager.role}` : ''}.` : 'No manager is recorded on your profile.'}{' '}
-                {plan.goal.visible_to_manager ? 'Your manager can see this goal.' : 'This goal is private until you share it.'}
-              </p>
-            </div>
-            <div className="cc-head__actions">
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  navigator.clipboard?.writeText(plan.manager_brief || '');
-                  setNotice('Copied to clipboard.');
-                }}
-              >
-                <Copy size={13} className="mr-1" /> Copy
-              </Button>
-              <Button
-                size="sm"
-                variant={plan.goal.visible_to_manager ? 'ghost' : 'primary'}
-                disabled={busy}
-                onClick={() => run(() => careerCoachAPI.setVisibility(employeeId, !plan.goal!.visible_to_manager), plan.goal!.visible_to_manager ? 'Goal is now private.' : 'Your manager can now see this goal.')}
-              >
-                {plan.goal.visible_to_manager ? 'Make private' : 'Share with manager'}
-              </Button>
-            </div>
-          </div>
-          <blockquote className="cc-brief">{plan.manager_brief}</blockquote>
-          {(plan.checkins || []).length > 0 && (
-            <div className="cc-log">
-              <h4>Recent check-ins</h4>
-              {plan.checkins!.map((row) => (
-                <div key={row.id} className="cc-log__row">
-                  <span>{fmtDate(row.created_at)}</span>
-                  <strong>{fmtHours(row.hours)}</strong>
-                  <span>{row.skill || 'General'}</span>
-                  <span className="cc-muted">{row.note}</span>
+                  <div className="cc-bar-row__cta">
+                    {row.gap > 0 ? (
+                      <Button size="sm" variant="ghost" onClick={() => navigate(gapLink(row.gap_id, row.skill))}>
+                        Close in Learning <ArrowRight size={13} className="ml-1" />
+                      </Button>
+                    ) : (
+                      <span className="cc-pill cc-pill--good">At the bar</span>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
-          )}
-        </section>
-      )}
+          </section>
+        )}
 
-      {tab === 'ask' && (
-        <section className="cc-card cc-chat">
-          <div className="cc-chat__log">
-            {chat.length === 0 && (
-              <div className="cc-chat__start">
-                <p className="cc-muted">Answers use your plan, your skills, courses in the catalogue, and colleagues in the directory.</p>
-                <div className="cc-chips">
-                  {[
-                    'What should I focus on this week?',
-                    `How do I get to ${plan.goal.target_role} faster?`,
-                    openMilestones[0] ? `How do I show ${openMilestones[0].skill} in my current work?` : 'What should I ask my manager for?',
-                    'What should I ask my manager for?',
-                  ]
-                    .filter((value, index, all) => all.indexOf(value) === index)
-                    .map((prompt) => (
-                      <button key={prompt} type="button" className="cc-chip" onClick={() => ask(prompt)}>
-                        {prompt}
-                      </button>
-                    ))}
+        {tab === 'people' && (
+          <div className="cc-two">
+            <section className="cc-card">
+              <h3 className="cc-card__title">
+                <UserPlus size={16} /> Colleagues already at the bar
+              </h3>
+              {(plan.mentors || []).length === 0 ? (
+                <p className="cc-muted">
+                  Nobody in the directory has {openMilestones.map((m) => m.skill).join(' or ') || 'these skills'} recorded at the required level yet. Ask your manager who
+                  owns this work today; they are the best first conversation.
+                </p>
+              ) : (
+                <div className="cc-people">
+                  {plan.mentors!.map((mentor) => (
+                    <div key={`${mentor.employee_id}-${mentor.skill}`} className="cc-person">
+                      <span className="cc-avatar">{mentor.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
+                      <div>
+                        <strong>{mentor.name}</strong>
+                        <span className="cc-muted">{[mentor.role, mentor.department].filter(Boolean).join(' · ')}</span>
+                        <span className="cc-pill">
+                          {mentor.recorded_as} {mentor.level}/10
+                        </span>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant={mentor.intro_requested ? 'ghost' : 'primary'}
+                        disabled={busy || mentor.intro_requested}
+                        onClick={() => run(() => careerCoachAPI.requestIntro(employeeId, mentor.employee_id, mentor.skill), `Introduction to ${mentor.name} requested.`)}
+                      >
+                        {mentor.intro_requested ? 'Requested' : 'Ask for intro'}
+                      </Button>
+                    </div>
+                  ))}
                 </div>
-              </div>
-            )}
-            {chat.map((message, index) => (
-              <div key={index} className={`cc-msg cc-msg--${message.role}`}>
-                <div className="cc-msg__bubble">
-                  <ReactMarkdown>{message.content}</ReactMarkdown>
+              )}
+            </section>
+            <section className="cc-card">
+              <h3 className="cc-card__title">
+                <Briefcase size={16} /> Open roles and your fit
+              </h3>
+              {(plan.opportunities || []).length === 0 ? (
+                <p className="cc-muted">
+                  No internal roles are open right now. Openings appear here with your fit as soon as HR lists them.
+                </p>
+              ) : (
+                <div className="cc-roles">
+                  {plan.opportunities!.map((role) => (
+                    <div key={role.role_id} className="cc-role">
+                      <div className="cc-role__head">
+                        <div>
+                          <strong>{role.title}</strong>
+                          <span className="cc-muted">
+                            {role.department}
+                            {role.same_track ? ' · same track as your goal' : ''}
+                          </span>
+                        </div>
+                        <span className={`cc-fit ${role.overall_fit_pct >= 80 ? 'cc-fit--high' : ''}`}>{role.overall_fit_pct}%</span>
+                      </div>
+                      <div className="cc-progress">
+                        <div style={{ width: `${role.overall_fit_pct}%` }} />
+                      </div>
+                      <p className="cc-muted">
+                        {role.missing_requirements.length ? `Missing: ${role.missing_requirements.slice(0, 3).join(', ')}` : 'You meet every listed requirement.'}
+                      </p>
+                    </div>
+                  ))}
                 </div>
-                {message.grounding && message.grounding.length > 0 && (
-                  <div className="cc-msg__ground">
-                    {message.grounding.map((item) => (
-                      <span key={item}>{item}</span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-            {asking && (
-              <div className="cc-msg cc-msg--assistant">
-                <div className="cc-msg__bubble">
-                  <Loader2 size={14} className="animate-spin" />
-                </div>
-              </div>
-            )}
-            <div ref={chatEnd} />
+              )}
+            </section>
           </div>
-          <form
-            className="cc-chat__input"
-            onSubmit={(event) => {
-              event.preventDefault();
-              ask(question);
-            }}
-          >
-            <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask about your plan…" maxLength={1000} />
-            <Button type="submit" disabled={asking || !question.trim()}>
-              <Send size={15} />
-            </Button>
-          </form>
-        </section>
-      )}
+        )}
 
-      <Modal isOpen={goalOpen} onClose={() => setGoalOpen(false)} title="Change your goal" maxWidthClass="max-w-4xl">
-        <div className="career-coach cc-modal">
-          <p className="cc-muted cc-plan-intro">
-            A new goal starts a fresh plan. Your evidence, check-ins, and learning plans stay on your profile.
-          </p>
-          <GoalSetup
-            employeeId={employeeId}
-            roles={plan.role_options}
-            initialRole={plan.goal.target_role}
-            initialMonths={settings.target_months}
-            initialHours={settings.hours_per_week}
-            initialVisible={plan.goal.visible_to_manager}
-            busy={busy}
-            onSubmit={async (data) => {
-              if (await run(() => careerCoachAPI.setGoal(employeeId, data), 'Your new plan is ready.')) {
-                setGoalOpen(false);
-                setTab('plan');
-              }
-            }}
-          />
-        </div>
-      </Modal>
+        {tab === 'manager' && (
+          <section className="cc-card cc-manager">
+            <div className="cc-manager__head">
+              <div>
+                <h3 className="cc-card__title">
+                  <Briefcase size={16} /> Talking points for your next one-to-one
+                </h3>
+                <p className="cc-muted">
+                  {plan.manager ? `For ${plan.manager.name}${plan.manager.role ? `, ${plan.manager.role}` : ''}.` : 'No manager is recorded on your profile.'}{' '}
+                  {plan.goal.visible_to_manager ? 'Your manager can see this goal.' : 'This goal is private until you share it.'}
+                </p>
+              </div>
+              <div className="cc-head__actions">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(plan.manager_brief || '');
+                    setNotice('Copied to clipboard.');
+                  }}
+                >
+                  <Copy size={13} className="mr-1" /> Copy
+                </Button>
+                <Button
+                  size="sm"
+                  variant={plan.goal.visible_to_manager ? 'ghost' : 'primary'}
+                  disabled={busy}
+                  onClick={() => run(() => careerCoachAPI.setVisibility(employeeId, !plan.goal!.visible_to_manager), plan.goal!.visible_to_manager ? 'Goal is now private.' : 'Your manager can now see this goal.')}
+                >
+                  {plan.goal.visible_to_manager ? 'Make private' : 'Share with manager'}
+                </Button>
+              </div>
+            </div>
+            <blockquote className="cc-brief">{plan.manager_brief}</blockquote>
+            {(plan.checkins || []).length > 0 && (
+              <div className="cc-log">
+                <h4>Recent check-ins</h4>
+                {plan.checkins!.map((row) => (
+                  <div key={row.id} className="cc-log__row">
+                    <span>{fmtDate(row.created_at)}</span>
+                    <strong>{fmtHours(row.hours)}</strong>
+                    <span>{row.skill || 'General'}</span>
+                    <span className="cc-muted">{row.note}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
-      <Modal isOpen={!!evidenceFor} onClose={() => setEvidenceFor(null)} title={evidenceFor ? evidenceFor.phase.title : 'Add evidence'}>
-        {evidenceFor && (
+        {tab === 'ask' && (
+          <section className="cc-card cc-chat">
+            <div className="cc-chat__log">
+              {chat.length === 0 && (
+                <div className="cc-chat__start">
+                  <p className="cc-muted">Answers use your plan, your skills, courses in the catalogue, and colleagues in the directory.</p>
+                  <div className="cc-chips">
+                    {[
+                      'What should I focus on this week?',
+                      `How do I get to ${plan.goal.target_role} faster?`,
+                      openMilestones[0] ? `How do I show ${openMilestones[0].skill} in my current work?` : 'What should I ask my manager for?',
+                      'What should I ask my manager for?',
+                    ]
+                      .filter((value, index, all) => all.indexOf(value) === index)
+                      .map((prompt) => (
+                        <button key={prompt} type="button" className="cc-chip" onClick={() => ask(prompt)}>
+                          {prompt}
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
+              {chat.map((message, index) => (
+                <div key={index} className={`cc-msg cc-msg--${message.role}`}>
+                  <div className="cc-msg__bubble">
+                    <ReactMarkdown>{message.content}</ReactMarkdown>
+                  </div>
+                  {message.grounding && message.grounding.length > 0 && (
+                    <div className="cc-msg__ground">
+                      {message.grounding.map((item) => (
+                        <span key={item}>{item}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {asking && (
+                <div className="cc-msg cc-msg--assistant">
+                  <div className="cc-msg__bubble">
+                    <Loader2 size={14} className="animate-spin" />
+                  </div>
+                </div>
+              )}
+              <div ref={chatEnd} />
+            </div>
+            <form
+              className="cc-chat__input"
+              onSubmit={(event) => {
+                event.preventDefault();
+                ask(question);
+              }}
+            >
+              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask about your plan…" maxLength={1000} />
+              <Button type="submit" disabled={asking || !question.trim()}>
+                <Send size={15} />
+              </Button>
+            </form>
+          </section>
+        )}
+
+        <Modal isOpen={goalOpen} onClose={() => setGoalOpen(false)} title="Change your goal" maxWidthClass="max-w-4xl">
+          <div className="career-coach cc-modal">
+            <p className="cc-muted cc-plan-intro">
+              A new goal starts a fresh plan. Your evidence, check-ins, and learning plans stay on your profile.
+            </p>
+            <GoalSetup
+              employeeId={employeeId}
+              roles={plan.role_options}
+              initialRole={plan.goal.target_role}
+              initialMonths={settings.target_months}
+              initialHours={settings.hours_per_week}
+              initialVisible={plan.goal.visible_to_manager}
+              busy={busy}
+              onSubmit={async (data) => {
+                if (await run(() => careerCoachAPI.setGoal(employeeId, data), 'Your new plan is ready.')) {
+                  setGoalOpen(false);
+                  setTab('plan');
+                }
+              }}
+            />
+          </div>
+        </Modal>
+
+        <Modal isOpen={!!evidenceFor} onClose={() => setEvidenceFor(null)} title={evidenceFor ? evidenceFor.phase.title : 'Add evidence'}>
+          {evidenceFor && (
+            <form
+              className="career-coach cc-modal cc-form"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                if (await run(() => careerCoachAPI.addEvidence(employeeId, evidenceFor.phase.id, evidenceText, evidenceFile), 'Milestone completed.')) {
+                  setEvidenceFor(null);
+                }
+              }}
+            >
+              <p className="cc-muted">
+                {evidenceFor.phase.phase === 'learn'
+                  ? `Tell us which ${evidenceFor.milestone.skill} course or programme you finished outside the catalogue. Attach the certificate if you have one.`
+                  : `Describe the ${evidenceFor.milestone.skill} work you did: what you owned, what changed, and who reviewed it.`}
+              </p>
+              <textarea
+                rows={5}
+                value={evidenceText}
+                onChange={(e) => setEvidenceText(e.target.value)}
+                placeholder={evidenceFor.phase.phase === 'learn' ? 'e.g. Completed the FinOps Practitioner course, 16 hours.' : 'e.g. Ran a cost review of the payments workload and cut spend 18%.'}
+              />
+              <label className="cc-file">
+                <Upload size={14} />
+                {evidenceFile ? evidenceFile.name : 'Attach a file (optional, up to 10 MB)'}
+                <input type="file" onChange={(e) => setEvidenceFile(e.target.files?.[0] || null)} />
+              </label>
+              <div className="cc-form__foot">
+                <Button type="button" variant="ghost" onClick={() => setEvidenceFor(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={busy || (evidenceText.trim().length < 20 && !evidenceFile)}>
+                  {busy && <Loader2 size={14} className="animate-spin mr-2" />}
+                  Save and complete
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+
+        <Modal isOpen={checkinOpen} onClose={() => setCheckinOpen(false)} title="Log this week's hours">
           <form
             className="career-coach cc-modal cc-form"
             onSubmit={async (event) => {
               event.preventDefault();
-              if (await run(() => careerCoachAPI.addEvidence(employeeId, evidenceFor.phase.id, evidenceText, evidenceFile), 'Milestone completed.')) {
-                setEvidenceFor(null);
+              if (await run(() => careerCoachAPI.checkin(employeeId, { hours: checkinHours, skill: checkinSkill || undefined, note: checkinNote || undefined }), 'Check-in saved.')) {
+                setCheckinOpen(false);
               }
             }}
           >
-            <p className="cc-muted">
-              {evidenceFor.phase.phase === 'learn'
-                ? `Tell us which ${evidenceFor.milestone.skill} course or programme you finished outside the catalogue. Attach the certificate if you have one.`
-                : `Describe the ${evidenceFor.milestone.skill} work you did: what you owned, what changed, and who reviewed it.`}
-            </p>
-            <textarea
-              rows={5}
-              value={evidenceText}
-              onChange={(e) => setEvidenceText(e.target.value)}
-              placeholder={evidenceFor.phase.phase === 'learn' ? 'e.g. Completed the FinOps Practitioner course, 16 hours.' : 'e.g. Ran a cost review of the payments workload and cut spend 18%.'}
-            />
-            <label className="cc-file">
-              <Upload size={14} />
-              {evidenceFile ? evidenceFile.name : 'Attach a file (optional, up to 10 MB)'}
-              <input type="file" onChange={(e) => setEvidenceFile(e.target.files?.[0] || null)} />
+            <div className="cc-field">
+              <span>Hours spent</span>
+              <Stepper value={checkinHours} min={1} max={40} suffix="hours" onChange={setCheckinHours} />
+            </div>
+            <label className="cc-field">
+              <span>Skill</span>
+              <select value={checkinSkill} onChange={(e) => setCheckinSkill(e.target.value)}>
+                <option value="">General</option>
+                {(plan.milestones || []).map((m) => (
+                  <option key={m.gap_id} value={m.skill}>
+                    {m.skill}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="cc-field">
+              <span>What did you do? (optional)</span>
+              <textarea rows={3} value={checkinNote} onChange={(e) => setCheckinNote(e.target.value)} placeholder="e.g. Finished module 2 and reviewed our tagging policy." />
             </label>
             <div className="cc-form__foot">
-              <Button type="button" variant="ghost" onClick={() => setEvidenceFor(null)}>
+              <Button type="button" variant="ghost" onClick={() => setCheckinOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={busy || (evidenceText.trim().length < 20 && !evidenceFile)}>
+              <Button type="submit" disabled={busy}>
                 {busy && <Loader2 size={14} className="animate-spin mr-2" />}
-                Save and complete
+                Save check-in
               </Button>
             </div>
           </form>
-        )}
-      </Modal>
-
-      <Modal isOpen={checkinOpen} onClose={() => setCheckinOpen(false)} title="Log this week's hours">
-        <form
-          className="career-coach cc-modal cc-form"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (await run(() => careerCoachAPI.checkin(employeeId, { hours: checkinHours, skill: checkinSkill || undefined, note: checkinNote || undefined }), 'Check-in saved.')) {
-              setCheckinOpen(false);
-            }
-          }}
-        >
-          <div className="cc-field">
-            <span>Hours spent</span>
-            <Stepper value={checkinHours} min={1} max={40} suffix="hours" onChange={setCheckinHours} />
-          </div>
-          <label className="cc-field">
-            <span>Skill</span>
-            <select value={checkinSkill} onChange={(e) => setCheckinSkill(e.target.value)}>
-              <option value="">General</option>
-              {(plan.milestones || []).map((m) => (
-                <option key={m.gap_id} value={m.skill}>
-                  {m.skill}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="cc-field">
-            <span>What did you do? (optional)</span>
-            <textarea rows={3} value={checkinNote} onChange={(e) => setCheckinNote(e.target.value)} placeholder="e.g. Finished module 2 and reviewed our tagging policy." />
-          </label>
-          <div className="cc-form__foot">
-            <Button type="button" variant="ghost" onClick={() => setCheckinOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy && <Loader2 size={14} className="animate-spin mr-2" />}
-              Save check-in
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        </Modal>
       </div>
     </EmployeeHubShell>
   );

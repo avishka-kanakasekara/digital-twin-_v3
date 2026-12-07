@@ -54,3 +54,4 @@ export const gamificationKeys = {
   streak: (employeeId: string) => ['gamification', employeeId, 'streak'] as const,
   leaderboard: (employeeId: string) => ['gamification', employeeId, 'leaderboard'] as const,
 };
+

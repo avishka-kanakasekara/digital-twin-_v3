@@ -39,7 +39,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_twin_events_idempotency
     WHERE idempotency_key IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS privacy_settings (
-    employee_id UUID PRIMARY KEY,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    employee_id UUID UNIQUE NOT NULL,
     settings JSONB NOT NULL DEFAULT '{}'::jsonb,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

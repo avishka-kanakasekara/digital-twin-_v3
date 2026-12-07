@@ -20,3 +20,4 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     {action && <div className="mt-2">{action}</div>}
   </div>
 );
+

@@ -39,3 +39,4 @@ export default {
   succession: successionAPI,
   transfer: transferAPI,
 };
+

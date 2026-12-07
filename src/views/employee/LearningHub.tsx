@@ -2,13 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import {
-  AlertCircle,
   Award,
   BookOpen,
   Building2,
   CheckCircle2,
   ClipboardCheck,
-  Loader2,
   Sparkles,
   Target,
   Users,
@@ -593,7 +591,7 @@ export const LearningHub: React.FC = () => {
       accent2="#0ea5e9"
       loading={loading}
       error={error}
-      onRetry={() => load(true)}
+      onRetry={() => loadPersonal(true)}
     >
       <div className="learning-hub">
         {toast && createPortal(<div className={`lr-toast lr-toast--${toast.type}`}>{toast.message}</div>, document.body)}

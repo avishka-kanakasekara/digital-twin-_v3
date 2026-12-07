@@ -1,0 +1,116 @@
+.employee-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0.25rem 0 2rem;
+}
+
+.hub-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid #e2e8f0;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 60%, #eff6ff 100%);
+  padding: 1.5rem 1.75rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.hub-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--hub-accent, #2563eb);
+  margin-bottom: 0.35rem;
+}
+
+.hub-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.hub-sub {
+  font-size: 0.875rem;
+  color: #475569;
+  margin: 0.35rem 0 0;
+  max-width: 48rem;
+}
+
+.hub-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.hub-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 9999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+.hub-chip:hover {
+  border-color: var(--hub-accent, #2563eb);
+  color: var(--hub-accent, #2563eb);
+}
+
+.hub-chip.is-active {
+  background: var(--hub-accent, #2563eb);
+  border-color: var(--hub-accent, #2563eb);
+  color: #ffffff;
+  box-shadow: 0 4px 12px var(--hub-glow, rgba(37, 99, 235, 0.25));
+}
+
+.hub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hub-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.75rem;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.hub-btn:hover {
+  background: #f8fafc;
+}
+
+.hub-btn--primary {
+  background: var(--hub-accent, #2563eb);
+  border-color: var(--hub-accent, #2563eb);
+  color: #ffffff;
+}
+
+.hub-btn--primary:hover {
+  filter: brightness(0.95);
+  background: var(--hub-accent, #2563eb);
+}
