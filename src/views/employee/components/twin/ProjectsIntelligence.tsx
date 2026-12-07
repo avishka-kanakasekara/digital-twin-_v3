@@ -1,433 +1,444 @@
 import React, { useState } from 'react';
-import { Plus, TrendingUp, CheckCircle2, AlertTriangle, Sparkles, Trash2, Check } from 'lucide-react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/Tabs';
+import {
+  Briefcase,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ListTodo,
+  Loader2,
+  Plus,
+  Trash2,
+} from 'lucide-react';
+import { employeeAPI } from '../../../../lib/api';
+import { useProjects } from '../../../../hooks/twin';
+import { useToast } from '../../../../components/ui/Toast';
+import { SectionCard } from '../../../../components/ui/SectionCard';
+import { ErrorState } from '../../../../components/ui/ErrorState';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 
-interface ProjectsIntelligenceProps {
-  projects: any;
-  onAddProject: (project: any) => void;
-  onUpdateStatus: (projectId: string, status: string, progress?: number) => void;
-  onDeleteProject: (projectId: string) => void;
-  getProjectTasks: (projectId: string) => Promise<any[]>;
-  addTask: (projectId: string, taskData: any) => Promise<void>;
-  updateTask: (projectId: string, taskId: string, taskData: any) => Promise<void>;
-  deleteTask: (projectId: string, taskId: string) => Promise<void>;
+interface ProjectRecord {
+  id: string;
+  name: string;
+  role?: string;
+  status?: string;
+  progress?: number;
+  description?: string;
+  technologies?: string[];
+  contribution_log?: string;
+  updated_at?: string;
 }
 
-const STATUS_STYLES: Record<string, { color: string; bg: string; border: string }> = {
-  'On Track': { color: '#10b981', bg: 'rgba(16,185,129,0.12)', border: 'rgba(16,185,129,0.3)' },
-  'At Risk': { color: '#ef4444', bg: 'rgba(239,68,68,0.12)', border: 'rgba(239,68,68,0.3)' },
-  'Behind': { color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', border: 'rgba(245,158,11,0.3)' },
-  'Completed': { color: '#3b82f6', bg: 'rgba(59,130,246,0.12)', border: 'rgba(59,130,246,0.3)' },
-};
+interface TaskRecord {
+  id: string;
+  title: string;
+  status?: string;
+  completed?: boolean;
+}
 
-const TECH_COLORS = [
-  'rgba(124,58,237,0.15)', 'rgba(6,182,212,0.15)', 'rgba(16,185,129,0.15)',
-  'rgba(245,158,11,0.15)', 'rgba(236,72,153,0.15)',
-];
+interface ProjectsIntelligenceProps {
+  employeeId: string;
+}
 
-export const ProjectsIntelligence: React.FC<ProjectsIntelligenceProps> = ({ projects, onAddProject, onUpdateStatus, onDeleteProject, getProjectTasks, addTask, updateTask, deleteTask }) => {
-  const [newProjectName, setNewProjectName] = useState('');
-  const [projectTasks, setProjectTasks] = useState<Record<string, any[]>>({});
-  const [newTaskTitles, setNewTaskTitles] = useState<Record<string, string>>({});
+export const ProjectsIntelligence: React.FC<ProjectsIntelligenceProps> = ({ employeeId }) => {
+  const toast = useToast();
+  const {
+    projectsQuery,
+    addProject,
+    updateProject,
+    deleteProject,
+    addTask,
+    updateTask,
+    deleteTask,
+  } = useProjects(employeeId);
 
-  // Load tasks for all projects on mount
-  React.useEffect(() => {
-    const loadAllTasks = async () => {
-      const allProjects = [...(projects.current || []), ...(projects.completed || [])];
-      const tasksMap: Record<string, any[]> = {};
-      for (const project of allProjects) {
-        const tasks = await getProjectTasks(project.id);
-        tasksMap[project.id] = tasks;
-      }
-      setProjectTasks(tasksMap);
-    };
-    loadAllTasks();
-  }, [projects, getProjectTasks]);
+  const [showCreate, setShowCreate] = useState(false);
+  const [name, setName] = useState('');
+  const [role, setRole] = useState('');
+  const [description, setDescription] = useState('');
+  const [techs, setTechs] = useState('');
 
-  const handleAddTask = async (projectId: string) => {
-    const title = newTaskTitles[projectId]?.trim();
-    if (!title) return;
-    
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [tasksMap, setTasksMap] = useState<Record<string, TaskRecord[]>>({});
+  const [loadingTasksId, setLoadingTasksId] = useState<string | null>(null);
+  const [newTaskTitle, setNewTaskTitle] = useState('');
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
     try {
-      await addTask(projectId, { title, status: 'Pending', priority: 'Medium' });
-      setNewTaskTitles(prev => ({ ...prev, [projectId]: '' }));
-      
-      // Refresh tasks
-      const tasks = await getProjectTasks(projectId);
-      setProjectTasks(prev => ({ ...prev, [projectId]: tasks }));
-    } catch (error) {
-      console.error('Failed to add task:', error);
-      alert('Failed to add task. It may be saved locally.');
-      // Fallback: add to local state
-      const newTask = {
-        id: Date.now().toString(),
-        title,
-        status: 'Pending',
-        priority: 'Medium',
-      };
-      setProjectTasks(prev => ({
-        ...prev,
-        [projectId]: [...(prev[projectId] || []), newTask]
-      }));
-      setNewTaskTitles(prev => ({ ...prev, [projectId]: '' }));
+      await addProject.mutateAsync({
+        name: name.trim(),
+        role: role.trim() || 'Contributor',
+        description: description.trim(),
+        status: 'In Progress',
+        progress: 10,
+        technologies: techs
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
+      });
+      setName('');
+      setRole('');
+      setDescription('');
+      setTechs('');
+      setShowCreate(false);
+      toast.success('Project created', 'Project added to your Digital Twin.');
+    } catch (err) {
+      toast.error('Failed to create project', err instanceof Error ? err.message : 'Please try again.');
     }
   };
 
-  const handleToggleTask = async (projectId: string, taskId: string, currentStatus: string) => {
-    const newStatus = currentStatus === 'Completed' ? 'Pending' : 'Completed';
-    await updateTask(projectId, taskId, { status: newStatus });
-    
-    // Refresh tasks
-    const tasks = await getProjectTasks(projectId);
-    setProjectTasks(prev => ({ ...prev, [projectId]: tasks }));
+  const handleToggleComplete = async (proj: ProjectRecord) => {
+    const isCompleted = (proj.status || '').toLowerCase() === 'completed';
+    const nextStatus = isCompleted ? 'In Progress' : 'Completed';
+    const nextProgress = isCompleted ? 50 : 100;
+    try {
+      await updateProject.mutateAsync({
+        projectId: proj.id,
+        data: { status: nextStatus, progress: nextProgress },
+      });
+      toast.success(
+        isCompleted ? 'Project reopened' : 'Project completed (+80 XP)',
+        isCompleted ? `${proj.name} moved back to Active.` : `${proj.name} marked complete and synced to XP & timeline.`
+      );
+    } catch (err) {
+      toast.error('Failed to update project', err instanceof Error ? err.message : 'Please try again.');
+    }
+  };
+
+  const handleDeleteProject = async (proj: ProjectRecord) => {
+    try {
+      await deleteProject.mutateAsync(proj.id);
+      toast.info('Project deleted', `${proj.name} removed.`);
+    } catch (err) {
+      toast.error('Failed to delete project', err instanceof Error ? err.message : 'Please try again.');
+    }
+  };
+
+  const toggleExpandTasks = async (projectId: string) => {
+    if (expandedId === projectId) {
+      setExpandedId(null);
+      return;
+    }
+    setExpandedId(projectId);
+    setLoadingTasksId(projectId);
+    try {
+      const list = (await employeeAPI.getTasks(employeeId, projectId)) as TaskRecord[];
+      setTasksMap((prev) => ({ ...prev, [projectId]: list }));
+    } catch (err) {
+      toast.error('Could not load tasks', err instanceof Error ? err.message : 'Please try again.');
+    } finally {
+      setLoadingTasksId(null);
+    }
+  };
+
+  const handleAddTask = async (projectId: string) => {
+    if (!newTaskTitle.trim()) return;
+    try {
+      await addTask.mutateAsync({
+        projectId,
+        data: { title: newTaskTitle.trim(), status: 'pending' },
+      });
+      setNewTaskTitle('');
+      const refreshed = (await employeeAPI.getTasks(employeeId, projectId)) as TaskRecord[];
+      setTasksMap((prev) => ({ ...prev, [projectId]: refreshed }));
+      toast.success('Task added');
+    } catch (err) {
+      toast.error('Failed to add task', err instanceof Error ? err.message : 'Please try again.');
+    }
+  };
+
+  const handleToggleTask = async (projectId: string, task: TaskRecord) => {
+    const done = task.completed || (task.status || '').toLowerCase() === 'completed';
+    try {
+      await updateTask.mutateAsync({
+        projectId,
+        taskId: task.id,
+        data: { status: done ? 'pending' : 'completed', completed: !done },
+      });
+      const refreshed = (await employeeAPI.getTasks(employeeId, projectId)) as TaskRecord[];
+      setTasksMap((prev) => ({ ...prev, [projectId]: refreshed }));
+    } catch (err) {
+      toast.error('Failed to update task', err instanceof Error ? err.message : 'Please try again.');
+    }
   };
 
   const handleDeleteTask = async (projectId: string, taskId: string) => {
-    await deleteTask(projectId, taskId);
-    
-    // Refresh tasks
-    const tasks = await getProjectTasks(projectId);
-    setProjectTasks(prev => ({ ...prev, [projectId]: tasks }));
-  };
-
-  const handleAdd = () => {
-    if (!newProjectName.trim()) return;
-    onAddProject({ 
-      id: Date.now().toString(),
-      name: newProjectName, 
-      description: 'New project logged via Digital Twin.', 
-      role: 'Contributor', 
-      technologies: [], 
-      duration: 'Ongoing',
-      status: 'On Track',
-      successScore: 75,
-      leadershipScore: 70,
-      progress: 0
-    });
-    setNewProjectName('');
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      handleAdd();
+    try {
+      await deleteTask.mutateAsync({ projectId, taskId });
+      const refreshed = (await employeeAPI.getTasks(employeeId, projectId)) as TaskRecord[];
+      setTasksMap((prev) => ({ ...prev, [projectId]: refreshed }));
+    } catch (err) {
+      toast.error('Failed to delete task', err instanceof Error ? err.message : 'Please try again.');
     }
   };
 
-  return (
-    <div className="relative">
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 mb-5">
-        <div className="flex gap-2 w-full sm:w-auto">
-          <input
-            type="text"
-            placeholder="Log new project..."
-            value={newProjectName}
-            onChange={e => setNewProjectName(e.target.value)}
-            onKeyDown={handleKeyDown}
-            className="pd-input w-full sm:w-48"
-            style={{
-              height: '36px', padding: '0 12px', borderRadius: '10px',
-              fontSize: '12px', fontWeight: 600,
-              background: 'rgba(248,250,252,0.95)',
-              border: '1px solid rgba(226,232,240,0.9)',
-              color: '#0f172a', outline: 'none', width: '100%',
-            }}
-          />
-          <button
-            type="button"
-            onClick={handleAdd}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '6px',
-              padding: '0 14px', borderRadius: '10px', height: '36px',
-              fontSize: '12px', fontWeight: 700,
-              background: 'linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%)',
-              color: 'white', border: 'none', cursor: 'pointer',
-              boxShadow: '0 4px 14px rgba(37,99,235,0.25)',
-              flexShrink: 0,
-            }}
-          >
-            <Plus size={14} /> Log
-          </button>
-        </div>
+  if (projectsQuery.isLoading) {
+    return (
+      <div className="space-y-3" aria-busy="true">
+        <div className="h-28 rounded-2xl bg-slate-200/70 animate-pulse" />
+        <div className="h-44 rounded-2xl bg-slate-200/60 animate-pulse" />
       </div>
+    );
+  }
 
-      <Tabs defaultValue="current" className="w-full">
-        <TabsList
-          className="grid w-full grid-cols-2 mb-6 p-1 rounded-xl"
-          style={{ background: 'rgba(241, 245, 249, 0.8)' }}
+  if (projectsQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load projects"
+        message={projectsQuery.error instanceof Error ? projectsQuery.error.message : 'Request failed.'}
+        onRetry={() => projectsQuery.refetch()}
+      />
+    );
+  }
+
+  const current = (projectsQuery.data?.current ?? []) as ProjectRecord[];
+  const completed = (projectsQuery.data?.completed ?? []) as ProjectRecord[];
+  const allProjects = [...current, ...completed];
+
+  return (
+    <SectionCard
+      title={`Projects (${allProjects.length})`}
+      subtitle="Active deliverables, tasks, linked skills, and completion XP"
+      icon={<Briefcase size={18} />}
+      action={
+        <button
+          type="button"
+          onClick={() => setShowCreate((v) => !v)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700"
         >
-          <TabsTrigger value="current" className="rounded-lg text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-slate-900 transition-all" style={{ color: '#64748b' }}>
-            Active & Pending
-          </TabsTrigger>
-          <TabsTrigger value="completed" className="rounded-lg text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-slate-900 transition-all" style={{ color: '#64748b' }}>
-            Completed
-          </TabsTrigger>
-        </TabsList>
+          <Plus size={13} /> New project
+        </button>
+      }
+    >
+      {showCreate && (
+        <form
+          onSubmit={handleCreate}
+          className="mb-5 rounded-xl border border-blue-200 bg-blue-50/40 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"
+        >
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-700">Project name</span>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Zero-Downtime Kafka Migration"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-700">Your role</span>
+            <input
+              type="text"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              placeholder="e.g. Tech Lead"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+            />
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="text-xs font-semibold text-slate-700">Linked skills (comma-separated)</span>
+            <input
+              type="text"
+              value={techs}
+              onChange={(e) => setTechs(e.target.value)}
+              placeholder="Kafka, Kubernetes, Python"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+            />
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="text-xs font-semibold text-slate-700">Contribution / Description</span>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+            />
+          </label>
+          <div className="sm:col-span-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowCreate(false)}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={addProject.isPending}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold"
+            >
+              {addProject.isPending && <Loader2 size={13} className="animate-spin" />}
+              Create Project
+            </button>
+          </div>
+        </form>
+      )}
 
-        <TabsContent value="current" className="m-0 space-y-4">
-          {projects.current.map((project: any) => {
-            const statusStyle = STATUS_STYLES[project.status] || STATUS_STYLES['On Track'];
+      {allProjects.length === 0 ? (
+        <EmptyState
+          icon={<Briefcase size={28} />}
+          title="No projects yet"
+          description="Create a project to track tasks, link skills, and earn XP upon completion."
+        />
+      ) : (
+        <div className="space-y-3">
+          {allProjects.map((proj) => {
+            const isDone = (proj.status || '').toLowerCase() === 'completed';
+            const isExpanded = expandedId === proj.id;
+            const tasks = tasksMap[proj.id] ?? [];
+            const progress = Math.max(0, Math.min(100, Number(proj.progress ?? (isDone ? 100 : 0))));
+
             return (
-              <div
-                key={project.id}
-                style={{
-                  borderRadius: '18px',
-                  background: 'rgba(255,255,255,0.7)',
-                  border: '1px solid rgba(226, 232, 240, 0.8)',
-                  padding: '18px 20px',
-                  transition: 'all 0.2s',
-                }}
-                className="hover:bg-white/[0.9]"
-              >
-                {/* Project Header */}
-                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 mb-4">
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                    <div style={{
-                      width: '36px', height: '36px', borderRadius: '10px', flexShrink: 0,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      background: statusStyle.bg,
-                      color: statusStyle.color,
-                      border: `1px solid ${statusStyle.border}`,
-                    }}>
-                      {project.status === 'At Risk' ? <AlertTriangle size={15} /> : <TrendingUp size={15} />}
-                    </div>
-                    <div>
-                      <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a', marginBottom: '6px' }}>
-                        {project.name}
-                      </h4>
-                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                        <select
-                          value={project.status}
-                          onChange={e => {
-                            e.stopPropagation();
-                            onUpdateStatus(project.id, e.target.value);
-                          }}
-                          style={{
-                            padding: '2px 8px', borderRadius: '99px', fontSize: '10px', fontWeight: 800,
-                            textTransform: 'uppercase', letterSpacing: '0.06em',
-                            background: statusStyle.bg, color: statusStyle.color,
-                            border: `1px solid ${statusStyle.border}`, outline: 'none', cursor: 'pointer',
-                          }}
-                        >
-                          <option>On Track</option>
-                          <option>At Risk</option>
-                          <option>Behind</option>
-                          <option>Completed</option>
-                        </select>
-                        <span style={{
-                          padding: '2px 8px', borderRadius: '99px', fontSize: '10px', fontWeight: 700,
-                          background: 'rgba(248, 250, 252, 0.8)', color: '#64748b',
-                          border: '1px solid rgba(226, 232, 240, 0.8)',
-                        }}>
-                          {project.role}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Description */}
-                <div style={{
-                  padding: '10px 12px', borderRadius: '10px', marginBottom: '14px',
-                  background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.12)',
-                }}>
-                  <p style={{ fontSize: '11px', color: '#475569', lineHeight: 1.5, display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
-                    <Sparkles size={11} style={{ color: '#3b82f6', marginTop: '2px', flexShrink: 0 }} />
-                    {project.description}
-                  </p>
-                </div>
-
-                {/* Progress Bar */}
-                <div style={{ marginBottom: '14px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '10px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                      Progress
-                    </span>
-                    <span style={{ fontSize: '10px', fontWeight: 800, color: '#10b981' }}>{project.progress || 0}%</span>
-                  </div>
-                  <div style={{ height: '5px', background: 'rgba(226, 232, 240, 0.8)', borderRadius: '99px', overflow: 'hidden' }}>
-                    <div style={{
-                      height: '100%', width: `${project.progress || 0}%`,
-                      background: 'linear-gradient(90deg, #10b981 0%, #34d399 100%)',
-                      borderRadius: '99px',
-                      boxShadow: '0 0 8px rgba(16,185,129,0.3)',
-                    }} />
-                  </div>
-                </div>
-
-                {/* Task Tracking Section */}
-                <div style={{ marginBottom: '12px' }}>
-                  <div style={{ marginTop: '10px', padding: '10px', borderRadius: '8px', background: 'rgba(248, 250, 252, 0.5)' }}>
-                    {/* Add Task Input */}
-                    <div style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
-                      <input
-                        type="text"
-                        placeholder="Add a task..."
-                        value={newTaskTitles[project.id] || ''}
-                        onChange={e => setNewTaskTitles(prev => ({ ...prev, [project.id]: e.target.value }))}
-                        onKeyDown={e => {
-                          if (e.key === 'Enter') {
-                            e.stopPropagation();
-                            handleAddTask(project.id);
-                          }
-                        }}
-                        style={{
-                          flex: 1, padding: '6px 10px', borderRadius: '6px',
-                          fontSize: '11px', background: 'white', border: '1px solid rgba(226, 232, 240, 0.8)',
-                          outline: 'none',
-                        }}
-                      />
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleAddTask(project.id);
-                        }}
-                        style={{
-                          padding: '6px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: 600,
-                          background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
-                          color: 'white', border: 'none', cursor: 'pointer',
-                        }}
+              <div key={proj.id} className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-bold text-slate-900">{proj.name}</h3>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          isDone
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-blue-50 text-blue-700 border border-blue-200'
+                        }`}
                       >
-                        Add
-                      </button>
-                    </div>
-
-                    {/* Task List */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {(projectTasks[project.id] || []).map((task: any) => (
-                        <div
-                          key={task.id}
-                          style={{
-                            display: 'flex', alignItems: 'center', gap: '8px',
-                            padding: '8px 10px', borderRadius: '6px',
-                            background: 'white', border: '1px solid rgba(226, 232, 240, 0.6)',
-                          }}
-                        >
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleTask(project.id, task.id, task.status);
-                            }}
-                            style={{
-                              width: '20px', height: '20px', borderRadius: '4px',
-                              border: `2px solid ${task.status === 'Completed' ? '#10b981' : '#cbd5e1'}`,
-                              background: task.status === 'Completed' ? '#10b981' : 'white',
-                              cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              padding: 0, flexShrink: 0,
-                            }}
-                          >
-                            {task.status === 'Completed' && <Check size={14} style={{ color: 'white' }} />}
-                          </button>
-                          <span style={{
-                            flex: 1, fontSize: '12px', fontWeight: 500,
-                            color: task.status === 'Completed' ? '#94a3b8' : '#334155',
-                            textDecoration: task.status === 'Completed' ? 'line-through' : 'none',
-                          }}>
-                            {task.title}
-                          </span>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteTask(project.id, task.id);
-                            }}
-                            style={{
-                              padding: '4px', borderRadius: '4px',
-                              background: 'rgba(239,68,68,0.1)', color: '#ef4444',
-                              border: 'none', cursor: 'pointer', flexShrink: 0,
-                            }}
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      ))}
-                      {(projectTasks[project.id] || []).length === 0 && (
-                        <p style={{ fontSize: '11px', color: '#94a3b8', textAlign: 'center', padding: '10px' }}>
-                          No tasks yet. Add your first task above.
-                        </p>
+                        {proj.status || 'Active'}
+                      </span>
+                      {proj.role && (
+                        <span className="text-xs text-slate-500">· {proj.role}</span>
                       )}
                     </div>
+                    {proj.description && (
+                      <p className="text-xs text-slate-600 mt-1">{proj.description}</p>
+                    )}
+                    {(proj.technologies ?? []).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {proj.technologies!.map((tech) => (
+                          <span
+                            key={tech}
+                            className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-medium"
+                          >
+                            {tech}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleComplete(proj)}
+                      disabled={updateProject.isPending}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${
+                        isDone
+                          ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                          : 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                      }`}
+                    >
+                      <CheckCircle2 size={13} />
+                      {isDone ? 'Reopen' : 'Complete (+80 XP)'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleExpandTasks(proj.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <ListTodo size={13} />
+                      Tasks
+                      {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${proj.name}`}
+                      onClick={() => handleDeleteProject(proj)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
 
-                {/* Tech Tags */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {project.technologies.map((tech: string, _ti: number) => (
-                    <span key={tech} style={{
-                      padding: '2px 8px', borderRadius: '6px',
-                      fontSize: '10px', fontWeight: 700, color: '#64748b',
-                      background: TECH_COLORS[_ti % TECH_COLORS.length],
-                      border: '1px solid rgba(226, 232, 240, 0.5)',
-                    }}>
-                      {tech}
-                    </span>
-                  ))}
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${isDone ? 'bg-emerald-600' : 'bg-blue-600'}`}
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  <span className="font-semibold w-9 text-right">{progress}%</span>
                 </div>
+
+                {isExpanded && (
+                  <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                    {loadingTasksId === proj.id ? (
+                      <div className="flex items-center gap-2 text-xs text-slate-500">
+                        <Loader2 size={13} className="animate-spin" /> Loading tasks…
+                      </div>
+                    ) : (
+                      <>
+                        {tasks.length === 0 ? (
+                          <p className="text-xs text-slate-500">No tasks yet for this project.</p>
+                        ) : (
+                          <ul className="space-y-1.5">
+                            {tasks.map((task) => {
+                              const done =
+                                task.completed || (task.status || '').toLowerCase() === 'completed';
+                              return (
+                                <li
+                                  key={task.id}
+                                  className="flex items-center justify-between gap-2 text-xs bg-slate-50 rounded-lg px-2.5 py-1.5"
+                                >
+                                  <label className="flex items-center gap-2 min-w-0 cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={done}
+                                      onChange={() => handleToggleTask(proj.id, task)}
+                                    />
+                                    <span className={done ? 'line-through text-slate-400' : 'text-slate-800'}>
+                                      {task.title}
+                                    </span>
+                                  </label>
+                                  <button
+                                    type="button"
+                                    aria-label={`Delete task ${task.title}`}
+                                    onClick={() => handleDeleteTask(proj.id, task.id)}
+                                    className="text-slate-400 hover:text-red-600 p-1"
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={newTaskTitle}
+                            onChange={(e) => setNewTaskTitle(e.target.value)}
+                            placeholder="Add a task..."
+                            className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleAddTask(proj.id)}
+                            disabled={addTask.isPending}
+                            className="px-3 py-1 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                          >
+                            Add
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
-        </TabsContent>
-
-        <TabsContent value="completed" className="m-0 space-y-3">
-          {projects.completed.map((project: any) => (
-            <div
-              key={project.id}
-              style={{
-                padding: '16px 18px', borderRadius: '16px',
-                background: 'rgba(255,255,255,0.6)',
-                border: '1px solid rgba(226, 232, 240, 0.6)',
-              }}
-            >
-              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 mb-3">
-                <h4 style={{
-                  fontSize: '14px', fontWeight: 700, color: '#0f172a',
-                  display: 'flex', alignItems: 'center', gap: '8px',
-                }}>
-                  <CheckCircle2 size={15} style={{ color: '#10b981' }} />
-                  {project.name}
-                </h4>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <span style={{
-                    padding: '2px 10px', borderRadius: '99px', fontSize: '10px', fontWeight: 800,
-                    textTransform: 'uppercase', letterSpacing: '0.06em',
-                    background: 'rgba(16,185,129,0.12)', color: '#34d399',
-                    border: '1px solid rgba(16,185,129,0.25)',
-                    width: 'fit-content',
-                  }}>
-                    Completed
-                  </span>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteProject(project.id);
-                    }}
-                    style={{
-                      padding: '4px 8px', borderRadius: '8px',
-                      background: 'rgba(239,68,68,0.1)', color: '#ef4444',
-                      border: '1px solid rgba(239,68,68,0.2)', cursor: 'pointer',
-                      display: 'flex', alignItems: 'center', gap: '4px',
-                      fontSize: '10px', fontWeight: 600,
-                    }}
-                  >
-                    <Trash2 size={12} /> Delete
-                  </button>
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                {project.technologies.map((tech: string, _ti: number) => (
-                  <span key={tech} style={{
-                    padding: '2px 8px', borderRadius: '6px',
-                    fontSize: '10px', fontWeight: 700, color: '#64748b',
-                    background: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.07)',
-                  }}>
-                    {tech}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </TabsContent>
-      </Tabs>
-    </div>
+        </div>
+      )}
+    </SectionCard>
   );
 };

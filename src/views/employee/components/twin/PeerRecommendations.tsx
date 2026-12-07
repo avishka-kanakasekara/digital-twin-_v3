@@ -1,402 +1,273 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { HandHeart, Loader2, Send, Star, Trash2, Users } from 'lucide-react';
-import { employeeAPI, type Employee, type PeerRecommendation, type PeerRecommendationSummary } from '../../../../lib/api';
+import React, { useState } from 'react';
+import { Award, HandHeart, Loader2, Send, Star, ThumbsUp } from 'lucide-react';
 import { useEmployee } from '../../../../contexts/EmployeeContext';
+import { usePeers, useSkills } from '../../../../hooks/twin';
+import { useToast } from '../../../../components/ui/Toast';
+import { SectionCard } from '../../../../components/ui/SectionCard';
+import { StatCard } from '../../../../components/ui/StatCard';
+import { ErrorState } from '../../../../components/ui/ErrorState';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 
-const CATEGORIES = [
-  { value: 'general', label: 'General' },
-  { value: 'technical', label: 'Technical' },
-  { value: 'leadership', label: 'Leadership' },
-  { value: 'collaboration', label: 'Collaboration' },
-  { value: 'mentorship', label: 'Mentorship' },
-  { value: 'communication', label: 'Communication' },
-  { value: 'delivery', label: 'Delivery' },
-] as const;
-
-function formatWhen(value?: string | null) {
-  if (!value) return '';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value.slice(0, 10);
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+interface PeerRecommendationsProps {
+  employeeId: string;
+  compact?: boolean;
 }
 
-function initialsOf(name?: string | null, fallback?: string | null) {
-  if (fallback) return fallback;
-  if (!name) return '?';
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() || '')
-    .join('');
-}
+export const PeerRecommendations: React.FC<PeerRecommendationsProps> = ({
+  employeeId,
+  compact = false,
+}) => {
+  const toast = useToast();
+  const { employees } = useEmployee();
+  const {
+    receivedQuery,
+    sentQuery,
+    summaryQuery,
+    giveRecommendation,
+    endorseSkill,
+  } = usePeers(employeeId);
+  const { skillsQuery } = useSkills(employeeId);
 
-const Stars: React.FC<{ value: number }> = ({ value }) => (
-  <span className="pd-peer-stars" aria-label={`${value} out of 5`}>
-    {[1, 2, 3, 4, 5].map((n) => (
-      <Star
-        key={n}
-        size={12}
-        fill={n <= value ? 'currentColor' : 'none'}
-        strokeWidth={2}
-        className={n <= value ? 'pd-peer-star--on' : 'pd-peer-star--off'}
-      />
-    ))}
-  </span>
-);
-
-const RecCard: React.FC<{
-  rec: PeerRecommendation;
-  perspective: 'received' | 'sent';
-  canDelete?: boolean;
-  onDelete?: (id: string) => void;
-  deleting?: boolean;
-}> = ({ rec, perspective, canDelete, onDelete, deleting }) => {
-  const personName =
-    perspective === 'received' ? rec.from_employee_name : rec.to_employee_name;
-  const personRole =
-    perspective === 'received' ? rec.from_employee_role : rec.to_employee_role;
-  const personInitials =
-    perspective === 'received' ? rec.from_employee_initials : rec.to_employee_initials;
-  const personDept =
-    perspective === 'received' ? rec.from_employee_department : rec.to_employee_department;
-
-  return (
-    <article className="pd-peer-card">
-      <div className="pd-peer-card__top">
-        <div className="pd-peer-avatar">{initialsOf(personName, personInitials)}</div>
-        <div className="min-w-0 flex-1">
-          <div className="pd-peer-card__meta">
-            <p className="pd-peer-card__name truncate">
-              {perspective === 'received' ? 'From ' : 'To '}
-              <strong>{personName || 'Colleague'}</strong>
-            </p>
-            <span className="pd-peer-card__when">{formatWhen(rec.created_at)}</span>
-          </div>
-          <p className="pd-peer-card__role truncate">
-            {[personRole, personDept].filter(Boolean).join(' · ') || 'Team member'}
-          </p>
-        </div>
-        {canDelete && onDelete ? (
-          <button
-            type="button"
-            className="pd-peer-delete"
-            title="Withdraw recommendation"
-            disabled={deleting}
-            onClick={() => onDelete(rec.id)}
-          >
-            {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
-          </button>
-        ) : null}
-      </div>
-
-      <p className="pd-peer-card__message">{rec.message}</p>
-
-      <div className="pd-peer-card__footer">
-        <span className="pd-peer-chip">{(rec.category || 'general').replace(/^\w/, (c) => c.toUpperCase())}</span>
-        {rec.skill ? <span className="pd-peer-chip pd-peer-chip--soft">{rec.skill}</span> : null}
-        {typeof rec.rating === 'number' ? <Stars value={rec.rating} /> : null}
-      </div>
-    </article>
-  );
-};
-
-export const PeerRecommendations: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
-  const { currentEmployee, employees } = useEmployee();
-  const [received, setReceived] = useState<PeerRecommendation[]>([]);
-  const [sent, setSent] = useState<PeerRecommendation[]>([]);
-  const [summary, setSummary] = useState<PeerRecommendationSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [panel, setPanel] = useState<'received' | 'give' | 'sent'>(compact ? 'received' : 'received');
-
-  const [toId, setToId] = useState('');
-  const [category, setCategory] = useState('collaboration');
-  const [skill, setSkill] = useState('');
+  const [recipientId, setRecipientId] = useState('');
+  const [relationship, setRelationship] = useState('Peer');
   const [rating, setRating] = useState(5);
-  const [message, setMessage] = useState('');
+  const [comment, setComment] = useState('');
+  const [endorseNote, setEndorseNote] = useState('');
 
-  const colleagues = useMemo(
-    () => (employees || []).filter((e: Employee) => e.id !== currentEmployee?.id),
-    [employees, currentEmployee?.id],
-  );
+  const teammates = employees.filter((e) => e.id !== employeeId);
+  const received = receivedQuery.data ?? [];
+  const sent = sentQuery.data ?? [];
+  const summary = summaryQuery.data;
+  const skills = skillsQuery.data ?? [];
 
-  const refresh = useCallback(async () => {
-    if (!currentEmployee?.id) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const [recv, given, sum] = await Promise.all([
-        employeeAPI.getPeerRecommendations(currentEmployee.id),
-        employeeAPI.getPeerRecommendationsSent(currentEmployee.id),
-        employeeAPI.getPeerRecommendationsSummary(currentEmployee.id),
-      ]);
-      setReceived(recv || []);
-      setSent(given || []);
-      setSummary(sum || null);
-    } catch (err: any) {
-      setError(err?.message || 'Failed to load peer recommendations.');
-    } finally {
-      setLoading(false);
-    }
-  }, [currentEmployee?.id]);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentEmployee?.id || !toId || message.trim().length < 10) return;
-    setSubmitting(true);
-    setError(null);
-    setNotice(null);
+    if (!recipientId || !comment.trim()) return;
     try {
-      const created = await employeeAPI.createPeerRecommendation(currentEmployee.id, {
-        to_employee_id: toId,
-        message: message.trim(),
-        category,
-        skill: skill.trim() || undefined,
-        rating,
+      await giveRecommendation.mutateAsync({
+        recipientId,
+        payload: {
+          author_id: employeeId,
+          relationship,
+          rating,
+          comment: comment.trim(),
+        },
       });
-      setMessage('');
-      setSkill('');
-      setRating(5);
-      setNotice(
-        created?.xp_awarded
-          ? `Recommendation sent. ${created.to_employee_name || 'Colleague'} earned ${created.xp_awarded} XP.`
-          : 'Recommendation sent.',
-      );
-      setPanel('sent');
-      await refresh();
-    } catch (err: any) {
-      setError(err?.message || 'Could not send recommendation.');
-    } finally {
-      setSubmitting(false);
+      setComment('');
+      setRecipientId('');
+      toast.success('Recommendation sent (+XP)', 'Both twins updated (subject to daily XP cap).');
+    } catch (err) {
+      toast.error('Could not send recommendation', err instanceof Error ? err.message : 'Please try again.');
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!currentEmployee?.id) return;
-    setDeletingId(id);
-    setError(null);
+  const handleEndorse = async (skillId: string, skillName: string) => {
     try {
-      await employeeAPI.deletePeerRecommendation(currentEmployee.id, id);
-      setNotice('Recommendation withdrawn.');
-      await refresh();
-    } catch (err: any) {
-      setError(err?.message || 'Could not withdraw recommendation.');
-    } finally {
-      setDeletingId(null);
+      await endorseSkill.mutateAsync({ skillId, note: endorseNote.trim() || undefined });
+      setEndorseNote('');
+      toast.success('Skill endorsed', `Added endorsement evidence to ${skillName}.`);
+    } catch (err) {
+      toast.error('Endorsement failed', err instanceof Error ? err.message : 'Please try again.');
     }
   };
 
-  if (!currentEmployee) {
-    return <div className="pd-empty">Select an employee to view peer recommendations.</div>;
-  }
-
-  if (compact) {
+  if (receivedQuery.isLoading || summaryQuery.isLoading) {
     return (
-      <div className="pd-peer">
-        <div className="pd-peer-stats">
-          <div className="pd-peer-stat">
-            <span className="pd-peer-stat__label">Received</span>
-            <strong className="pd-peer-stat__value">{summary?.received_count ?? received.length}</strong>
-          </div>
-          <div className="pd-peer-stat">
-            <span className="pd-peer-stat__label">Given</span>
-            <strong className="pd-peer-stat__value">{summary?.given_count ?? sent.length}</strong>
-          </div>
-          <div className="pd-peer-stat">
-            <span className="pd-peer-stat__label">Avg rating</span>
-            <strong className="pd-peer-stat__value">
-              {summary?.average_rating != null ? summary.average_rating.toFixed(1) : '—'}
-            </strong>
-          </div>
-        </div>
-        {error ? <p className="pd-peer-error">{error}</p> : null}
-        {loading ? (
-          <div className="pd-empty">
-            <Loader2 size={18} className="animate-spin inline-block mr-2" />
-            Loading…
-          </div>
-        ) : received.length === 0 ? (
-          <div className="pd-empty">No recommendations received yet. Open Peers to recommend a colleague.</div>
-        ) : (
-          <div className="pd-peer-list">
-            {received.slice(0, 3).map((rec) => (
-              <RecCard key={rec.id} rec={rec} perspective="received" />
-            ))}
-          </div>
-        )}
+      <div className="space-y-3" aria-busy="true">
+        <div className="h-24 rounded-2xl bg-slate-200/70 animate-pulse" />
+        <div className="h-40 rounded-2xl bg-slate-200/60 animate-pulse" />
       </div>
     );
   }
 
+  if (receivedQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load peer recommendations"
+        message={receivedQuery.error instanceof Error ? receivedQuery.error.message : 'Request failed.'}
+        onRetry={() => receivedQuery.refetch()}
+      />
+    );
+  }
+
   return (
-    <div className="pd-peer">
-      <div className="pd-peer-stats">
-        <div className="pd-peer-stat">
-          <span className="pd-peer-stat__label">Received</span>
-          <strong className="pd-peer-stat__value">{summary?.received_count ?? received.length}</strong>
+    <div className="space-y-5">
+      {!compact && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <StatCard
+            tone="violet"
+            label="Received"
+            value={summary?.total_received ?? received.length}
+            hint="Peer endorsements on your twin"
+            icon={<HandHeart size={15} />}
+          />
+          <StatCard
+            tone="blue"
+            label="Given"
+            value={summary?.total_given ?? sent.length}
+            hint="Teammates you recognized"
+            icon={<Send size={15} />}
+          />
+          <StatCard
+            tone="amber"
+            label="Avg Rating"
+            value={summary?.average_rating ? `${summary.average_rating.toFixed(1)} / 5` : '—'}
+            hint="Across peer feedback"
+            icon={<Star size={15} />}
+          />
         </div>
-        <div className="pd-peer-stat">
-          <span className="pd-peer-stat__label">Given</span>
-          <strong className="pd-peer-stat__value">{summary?.given_count ?? sent.length}</strong>
-        </div>
-        <div className="pd-peer-stat">
-          <span className="pd-peer-stat__label">Avg rating</span>
-          <strong className="pd-peer-stat__value">
-            {summary?.average_rating != null ? summary.average_rating.toFixed(1) : '—'}
-          </strong>
-        </div>
-      </div>
-
-      <div className="pd-peer-panels" role="tablist">
-        <button
-          type="button"
-          className={`pd-peer-panel-btn ${panel === 'received' ? 'is-active' : ''}`}
-          onClick={() => setPanel('received')}
-        >
-          <Users size={14} /> Received
-        </button>
-        <button
-          type="button"
-          className={`pd-peer-panel-btn ${panel === 'give' ? 'is-active' : ''}`}
-          onClick={() => setPanel('give')}
-        >
-          <HandHeart size={14} /> Give
-        </button>
-        <button
-          type="button"
-          className={`pd-peer-panel-btn ${panel === 'sent' ? 'is-active' : ''}`}
-          onClick={() => setPanel('sent')}
-        >
-          <Send size={14} /> Sent
-        </button>
-      </div>
-
-      {notice ? <p className="pd-peer-notice">{notice}</p> : null}
-      {error ? <p className="pd-peer-error">{error}</p> : null}
-
-      {loading ? (
-        <div className="pd-empty">
-          <Loader2 size={18} className="animate-spin inline-block mr-2" />
-          Loading recommendations…
-        </div>
-      ) : null}
-
-      {!loading && panel === 'received' && (
-        received.length === 0 ? (
-          <div className="pd-empty">
-            No peer recommendations yet. Ask a colleague to recommend you from their dashboard.
-          </div>
-        ) : (
-          <div className="pd-peer-list">
-            {received.map((rec) => (
-              <RecCard key={rec.id} rec={rec} perspective="received" />
-            ))}
-          </div>
-        )
       )}
 
-      {!loading && panel === 'sent' && (
-        sent.length === 0 ? (
-          <div className="pd-empty">You have not recommended anyone yet. Use Give to write one.</div>
-        ) : (
-          <div className="pd-peer-list">
-            {sent.map((rec) => (
-              <RecCard
-                key={rec.id}
-                rec={rec}
-                perspective="sent"
-                canDelete
-                onDelete={handleDelete}
-                deleting={deletingId === rec.id}
-              />
-            ))}
-          </div>
-        )
-      )}
-
-      {!loading && panel === 'give' && (
-        <form className="pd-peer-form" onSubmit={handleSubmit}>
-          <label className="pd-peer-field">
-            <span>Colleague</span>
-            <select
-              value={toId}
-              onChange={(e) => setToId(e.target.value)}
-              required
-            >
-              <option value="">Select a teammate…</option>
-              {colleagues.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.full_name}{e.role ? ` — ${e.role}` : ''}{e.department ? ` (${e.department})` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="pd-peer-form-row">
-            <label className="pd-peer-field">
-              <span>Category</span>
-              <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                {CATEGORIES.map((c) => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
+      {/* Give Recommendation */}
+      {!compact && (
+        <SectionCard
+          title="Recognize a Colleague"
+          subtitle="Peer recognition awards XP to both sides (capped at 3 awards/day)"
+          icon={<Send size={18} />}
+        >
+          <form onSubmit={handleSend} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label className="block">
+              <span className="text-xs font-semibold text-slate-700">Colleague</span>
+              <select
+                required
+                value={recipientId}
+                onChange={(e) => setRecipientId(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+              >
+                <option value="">Select teammate…</option>
+                {teammates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.full_name} ({t.department || t.role})
+                  </option>
                 ))}
               </select>
             </label>
-            <label className="pd-peer-field">
-              <span>Skill (optional)</span>
+
+            <label className="block">
+              <span className="text-xs font-semibold text-slate-700">Category / Relationship</span>
+              <select
+                value={relationship}
+                onChange={(e) => setRelationship(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+              >
+                <option value="Collaboration">Collaboration</option>
+                <option value="Technical Excellence">Technical Excellence</option>
+                <option value="Mentorship">Mentorship</option>
+                <option value="Delivery">Delivery</option>
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="text-xs font-semibold text-slate-700">Rating ({rating}/5)</span>
               <input
-                type="text"
-                value={skill}
-                onChange={(e) => setSkill(e.target.value)}
-                placeholder="e.g. System design"
-                maxLength={60}
+                type="range"
+                min={1}
+                max={5}
+                value={rating}
+                onChange={(e) => setRating(Number(e.target.value))}
+                className="mt-2.5 w-full"
               />
             </label>
-          </div>
 
-          <label className="pd-peer-field">
-            <span>Rating</span>
-            <div className="pd-peer-rating-pick">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  className={`pd-peer-rate-btn ${rating >= n ? 'is-on' : ''}`}
-                  onClick={() => setRating(n)}
-                  aria-label={`${n} stars`}
-                >
-                  <Star size={16} fill={rating >= n ? 'currentColor' : 'none'} />
-                </button>
-              ))}
+            <label className="block sm:col-span-3">
+              <span className="text-xs font-semibold text-slate-700">Message</span>
+              <textarea
+                required
+                rows={2}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Share specific impact or skills demonstrated…"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+              />
+            </label>
+
+            <div className="sm:col-span-3 flex justify-end">
+              <button
+                type="submit"
+                disabled={giveRecommendation.isPending}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 disabled:opacity-60"
+              >
+                {giveRecommendation.isPending ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <Send size={13} />
+                )}
+                Send Recommendation
+              </button>
             </div>
-          </label>
-
-          <label className="pd-peer-field">
-            <span>Recommendation</span>
-            <textarea
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              rows={4}
-              required
-              minLength={10}
-              maxLength={1000}
-              placeholder="What did they do well? Be specific so it helps their twin and career story."
-            />
-            <span className="pd-peer-hint">{message.trim().length}/1000 · min 10 characters</span>
-          </label>
-
-          <button type="submit" className="pd-peer-submit" disabled={submitting || !toId || message.trim().length < 10}>
-            {submitting ? <Loader2 size={16} className="animate-spin" /> : <HandHeart size={16} />}
-            {submitting ? 'Sending…' : 'Send recommendation'}
-          </button>
-        </form>
+          </form>
+        </SectionCard>
       )}
+
+      {/* Endorse a Skill */}
+      {!compact && skills.length > 0 && (
+        <SectionCard
+          title="Skill Endorsements (Evidence)"
+          subtitle="Endorsing a skill attaches peer evidence and logs audit history"
+          icon={<Award size={18} />}
+        >
+          <div className="mb-3">
+            <input
+              type="text"
+              value={endorseNote}
+              onChange={(e) => setEndorseNote(e.target.value)}
+              placeholder="Optional endorsement note (e.g. Led the EKS migration smoothly)"
+              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {skills.slice(0, 12).map((sk) => (
+              <button
+                key={sk.id}
+                type="button"
+                disabled={endorseSkill.isPending}
+                onClick={() => handleEndorse(sk.id, sk.name)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-xs font-semibold text-slate-800 transition-colors"
+              >
+                <ThumbsUp size={12} className="text-blue-600" />
+                {sk.name} ({sk.proficiency}/10)
+              </button>
+            ))}
+          </div>
+        </SectionCard>
+      )}
+
+      {/* Received List */}
+      <SectionCard
+        title={`Received Recommendations (${received.length})`}
+        subtitle="Verified peer feedback on your Digital Twin"
+        icon={<HandHeart size={18} />}
+      >
+        {received.length === 0 ? (
+          <EmptyState
+            title="No recommendations received yet"
+            description="Collaborate with teammates or send a recommendation above to build social proof."
+          />
+        ) : (
+          <div className="space-y-3">
+            {(compact ? received.slice(0, 3) : received).map((rec) => (
+              <div
+                key={rec.id}
+                className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 text-xs space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-slate-900">
+                    {rec.author_name || rec.from_employee_name || 'Teammate'}
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold border border-amber-200">
+                    <Star size={11} /> {rec.rating}/5
+                  </span>
+                </div>
+                <p className="text-slate-700 leading-relaxed">{rec.comment || rec.message}</p>
+                <p className="text-[11px] text-slate-400">
+                  {rec.relationship || rec.category} ·{' '}
+                  {rec.created_at ? new Date(rec.created_at).toLocaleDateString() : ''}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </SectionCard>
     </div>
   );
 };
