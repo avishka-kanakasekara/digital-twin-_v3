@@ -21,6 +21,11 @@ EVENT_TYPES = (
     "project.completed",
     "recognition.received",
     "checkin.done",
+    "xp.awarded",
+    "level.up",
+    "achievement.unlocked",
+    "mission.completed",
+    "reward.claimed",
 )
 
 EventHandler = Callable[[Client, str, dict[str, Any]], None]
@@ -247,6 +252,20 @@ def _capped_learning_xp(source_type: str, amount: int, reason_prefix: str, categ
     return _handle
 
 
+def _advance_missions_handler(event_type: str) -> EventHandler:
+    def _handle(sb: Client, employee_id: str, payload: dict[str, Any]) -> None:
+        try:
+            from app.services.gamification.missions import advance_missions_for_event
+
+            advance_missions_for_event(sb, employee_id, event_type)
+            if event_type == "recognition.received" and payload.get("actor_id"):
+                advance_missions_for_event(sb, str(payload["actor_id"]), "recognition.given")
+        except Exception:
+            pass
+
+    return _handle
+
+
 def register_default_handlers() -> None:
     global _DEFAULTS_REGISTERED
     if _DEFAULTS_REGISTERED:
@@ -264,6 +283,9 @@ def register_default_handlers() -> None:
     subscribe("project.completed", _recompute_gaps_handler)
     subscribe("document.processed", _xp_handler_for("document", 25, "Enriched twin knowledge", "knowledge", "📄"))
     subscribe("recognition.received", _recognition_xp_handler)
+
+    for ev in ("checkin.done", "plan_item.completed", "milestone.completed", "document.processed", "assessment.passed", "challenge.approved", "recognition.received"):
+        subscribe(ev, _advance_missions_handler(ev))
 
     subscribe("skill.updated", _recompute_gaps_handler)
     subscribe("assessment.passed", _recompute_gaps_handler)

@@ -23,6 +23,8 @@ class GamificationProfileResponse(BaseModel):
     department_players: int = 0
     streak_days: int = 0
     longest_streak: int = 0
+    points_balance: int = 0
+    streak_freezes: int = 0
     title: str = "Newcomer"
 
     model_config = {"from_attributes": True}

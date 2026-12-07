@@ -188,7 +188,7 @@ _EMPLOYEE_PATHS = (
 _NOT_EMPLOYEE_IDS = {
     "leaderboard", "rewards", "admin", "courses", "stall-flags", "roadmap", "roles",
     "recommendation", "plans", "items", "assessments", "compliance", "gap-closure",
-    "employer", "manager", "skill-names", "feed", "assistant",
+    "employer", "manager", "skill-names", "feed", "assistant", "levels",
 }
 
 

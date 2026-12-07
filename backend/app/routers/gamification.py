@@ -6,10 +6,23 @@ Operational data is stored in Microsoft Fabric SQL Database. Gamification rules 
 
 import uuid
 from datetime import datetime, timezone, timedelta
-from fastapi import APIRouter, HTTPException, status, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from typing import Optional
 
 from app.database import get_db
+from app.services.authorization import settings_enforce
+from app.services.gamification import (
+    anti_gaming,
+    audit as gamification_audit,
+    challenges as gamification_challenges,
+    leaderboard as gamification_leaderboard,
+    ledger as gamification_ledger,
+    levels as gamification_levels,
+    missions as gamification_missions,
+    rewards as gamification_rewards,
+    streaks as gamification_streaks,
+)
+from app.utils.auth import get_optional_employee
 from app.schemas.gamification import (
     GamificationProfileResponse,
     LeaderboardEntry,
@@ -142,6 +155,63 @@ def _compute_streak_from_days(active_days: set[str]) -> tuple[int, int]:
 
 # ─── Player Profile ───────────────────────────────────────────
 
+def _require_role(viewer: dict | None, allowed: set[str]) -> None:
+    if not settings_enforce():
+        return
+    if not viewer:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    role = str(viewer.get("access_role") or viewer.get("role") or "employee").strip().lower()
+    if role not in allowed:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+
+@router.get("/levels")
+def get_level_curve():
+    """Return the canonical level curve and titles."""
+    return {"levels": gamification_levels.level_curve_summary()}
+
+
+@router.get("/{employee_id}/ledger")
+def get_xp_ledger(
+    employee_id: str,
+    module: str | None = None,
+    category: str | None = None,
+    from_date: str | None = None,
+    to_date: str | None = None,
+    limit: int = 100,
+):
+    """Filterable XP ledger with source module, source type, and source_id."""
+    sb = get_db()
+    gamification_ledger.ensure_sqlite_ledger_schema(sb)
+    q = sb.table("xp_ledger").select("*").eq("employee_id", employee_id).order("created_at", desc=True).limit(limit)
+    if module:
+        q = q.eq("source_module", module)
+    if category:
+        q = q.eq("category", category)
+    if from_date:
+        q = q.gte("created_at", from_date)
+    if to_date:
+        q = q.lte("created_at", to_date)
+    return {"entries": q.execute().data or []}
+
+
+@router.get("/{employee_id}/missions/generated")
+def get_generated_missions(employee_id: str):
+    """Daily, weekly, and personal missions generated from real Twin state."""
+    sb = get_db()
+    return {"missions": gamification_missions.generate_missions_for_employee(sb, employee_id)}
+
+
+@router.get("/{employee_id}/privacy")
+def get_privacy(employee_id: str):
+    return gamification_leaderboard.get_privacy_preferences(get_db(), employee_id)
+
+
+@router.patch("/{employee_id}/privacy")
+def update_privacy(employee_id: str, data: dict):
+    return gamification_leaderboard.update_privacy_preferences(get_db(), employee_id, data)
+
+
 @router.get("/{employee_id}/profile", response_model=GamificationProfileResponse)
 def get_gamification_profile(employee_id: str):
     """Get gamification profile for an employee."""
@@ -224,72 +294,35 @@ def get_gamification_profile(employee_id: str):
 @router.get("/leaderboard", response_model=list[LeaderboardEntry])
 def get_leaderboard(
     department: str | None = None,
+    scope: str = "company",
+    period: str = "all_time",
     limit: int = 10,
     current_employee_id: str | None = None,
 ):
-    """Get company or department leaderboard with real trend computed from XP history."""
+    """Opt-in leaderboard across company, department, or team for weekly, monthly, or all-time."""
     sb = get_db()
-
-    query = sb.table("gamification_profiles").select(
-        "*, employees!inner(id, full_name, initials, department)"
-    ).order("total_xp_earned", desc=True).limit(limit)
-
-    if department:
-        query = query.eq("employees.department", department)
-
-    result = query.execute()
-    rows = result.data or []
-
-    # Compute trend: compare current rank to rank 7 days ago via XP totals
-    # Fetch XP totals from 7 days ago by summing transactions up to that point
-    seven_days_ago = (_utc_now() - timedelta(days=7)).isoformat()
-    try:
-        hist_txns = sb.table("xp_transactions").select(
-            "employee_id, amount"
-        ).lte("created_at", seven_days_ago).execute()
-
-        # Sum XP per employee 7 days ago
-        xp_7d: dict[str, int] = {}
-        for tx in (hist_txns.data or []):
-            eid = tx["employee_id"]
-            xp_7d[eid] = xp_7d.get(eid, 0) + tx.get("amount", 0)
-
-        # Build historical ranks
-        sorted_7d = sorted(xp_7d.items(), key=lambda x: x[1], reverse=True)
-        rank_7d: dict[str, int] = {eid: r + 1 for r, (eid, _) in enumerate(sorted_7d)}
-    except Exception:
-        rank_7d = {}
-
-    entries = []
-    for rank, row in enumerate(rows, start=1):
-        emp = row.get("employees", {})
-        badge = "🥇" if rank == 1 else "🥈" if rank == 2 else "🥉" if rank == 3 else "⭐"
-
-        emp_id = str(emp.get("id", ""))
-        old_rank = rank_7d.get(emp_id)
-
-        if old_rank is None:
-            trend = "stable"  # new player
-        elif rank < old_rank:
-            trend = "up"
-        elif rank > old_rank:
-            trend = "down"
-        else:
-            trend = "stable"
-
-        entries.append(LeaderboardEntry(
-            rank=rank,
-            name=emp.get("full_name", ""),
-            initials=emp.get("initials", ""),
-            level=row.get("level", 1),
-            xp=row.get("total_xp_earned", 0),
-            department=emp.get("department", ""),
-            badge=badge,
-            trend=trend,
-            is_me=(emp_id == str(current_employee_id)) if current_employee_id else False,
-        ))
-
-    return entries
+    rows = gamification_leaderboard.get_scoped_leaderboard(
+        sb,
+        scope=scope,
+        period=period,
+        department=department,
+        viewer_id=current_employee_id,
+        limit=limit,
+    )
+    return [
+        LeaderboardEntry(
+            rank=r["rank"],
+            name=r["full_name"],
+            initials=r["initials"],
+            level=r["level"],
+            xp=r["xp"],
+            department=r["department"],
+            badge=r["badge"],
+            trend=r["trend"],
+            is_me=r["is_current_user"],
+        )
+        for r in rows
+    ]
 
 
 # ─── Challenges ────────────────────────────────────────────────
@@ -476,8 +509,9 @@ def update_challenge_progress(
 # ─── Verification ──────────────────────────────────────────────
 
 @router.get("/admin/pending-verifications")
-def get_pending_verifications():
+def get_pending_verifications(viewer: dict | None = Depends(get_optional_employee)):
     """Get all challenges that have reached 100% progress but are not yet verified (completed=False)."""
+    _require_role(viewer, {"manager", "admin", "hr", "organization"})
     sb = get_db()
     
     # We join challenge_progress with challenges and employees
@@ -491,9 +525,12 @@ def get_pending_verifications():
     return res.data or []
 
 @router.post("/admin/verify-challenge")
-def verify_challenge(data: ChallengeVerifyRequest):
-    """Admin endpoint to approve or reject a challenge that has reached 100% progress."""
+def verify_challenge(data: ChallengeVerifyRequest, viewer: dict | None = Depends(get_optional_employee)):
+    """Reviewer/Admin endpoint to approve or reject a challenge that has reached 100% progress."""
+    _require_role(viewer, {"manager", "admin", "hr", "organization"})
     sb = get_db()
+    if settings_enforce() or viewer:
+        anti_gaming.check_reviewer_conflict(sb, viewer, data.employee_id)
     
     prog_result = sb.table("challenge_progress").select("*").eq(
         "employee_id", data.employee_id
@@ -533,13 +570,22 @@ def verify_challenge(data: ChallengeVerifyRequest):
             "🎯",
             idempotency_key=f"challenge_verify:{data.challenge_id}",
         )
+    gamification_challenges.award_linked_skill_evidence(sb, data.employee_id, data.challenge_id, prog["id"])
+    gamification_audit.log_audit(
+        sb,
+        "challenge.verified",
+        f"Challenge {data.challenge_id} approved",
+        employee_id=data.employee_id,
+        actor_id=(viewer or {}).get("id"),
+    )
 
     return {"status": "approved", "completed": True}
 
 
 @router.get("/admin/pending-reviews")
-def get_pending_reviews():
-    """Submissions flagged for manual review awaiting admin grading."""
+def get_pending_reviews(viewer: dict | None = Depends(get_optional_employee)):
+    """Submissions flagged for manual review awaiting reviewer grading."""
+    _require_role(viewer, {"manager", "admin", "hr", "organization"})
     sb = get_db()
     subs = sb.table("submissions").select(
         "id, employee_id, challenge_id, step_id, content, submitted_at, status, "
@@ -551,15 +597,18 @@ def get_pending_reviews():
 
 
 @router.post("/admin/review-submission")
-def review_submission(data: ManualReviewRequest):
-    """Admin grades a manual-review submission."""
+def review_submission(data: ManualReviewRequest, viewer: dict | None = Depends(get_optional_employee)):
+    """Reviewer/Admin grades a manual-review submission (with conflict-of-interest check)."""
     from app.services.challenge_evaluator import _compute_xp
 
+    _require_role(viewer, {"manager", "admin", "hr", "organization"})
     sb = get_db()
     sub_res = sb.table("submissions").select("*").eq("id", data.submission_id).execute()
     if not sub_res.data:
         raise HTTPException(status_code=404, detail="Submission not found")
     sub = sub_res.data[0]
+    if settings_enforce() or viewer:
+        anti_gaming.check_reviewer_conflict(sb, viewer, sub["employee_id"])
 
     step_res = sb.table("challenge_steps").select("*").eq("id", sub["step_id"]).execute()
     if not step_res.data:
@@ -933,88 +982,75 @@ def get_reward_claims(employee_id: str):
 
 @router.post("/{employee_id}/rewards/{reward_id}/claim")
 def claim_reward(employee_id: str, reward_id: str):
-    """
-    Claim a reward — validates XP, prevents double-claim, deducts XP via ledger,
-    and returns the updated profile.
-    """
-    sb = get_db()
-
-    # Atomic re-fetch profile (prevents double-spend on concurrent requests)
-    gam_result = sb.table("gamification_profiles").select("*").eq("employee_id", employee_id).execute()
-    profile = ensure_profile(sb, employee_id)
-    if not profile:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
-
-    rew_result = sb.table("reward_items").select("*").eq("id", reward_id).execute()
-    if not rew_result.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reward not found")
-    reward = rew_result.data[0]
-
-    if not reward.get("available", True):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Reward not available")
-
-    from app.services.gamification import ledger as gamification_ledger
-
-    points_bal = int(profile.get("points_balance") or 0)
-    if points_bal < reward["cost"]:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Insufficient points. You have {points_bal} pts but need {reward['cost']} pts."
-        )
-
-    existing = sb.table("reward_claims").select("id").eq(
-        "employee_id", employee_id
-    ).eq("reward_id", reward_id).execute()
-    if existing.data:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Reward already claimed")
-
-    # Spend from separate points_ledger (never lowers lifetime XP or level)
-    try:
-        pts_res = gamification_ledger.adjust_points(
-            sb=sb,
-            employee_id=employee_id,
-            delta=-int(reward["cost"]),
-            reason=f"Reward Redeemed: {reward['name']}",
-            source_type="reward_claim",
-            source_id=reward_id,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    if pts_res.get("deduplicated"):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Reward already claimed")
-
-    # Record the claim
-    sb.table("reward_claims").insert({
-        "id": str(uuid.uuid4()),
-        "employee_id": employee_id,
-        "reward_id": reward_id,
-    }).execute()
-
-    # Return updated profile for UI refresh
-    updated = sb.table("gamification_profiles").select("*").eq("employee_id", employee_id).execute()
-    up = updated.data[0] if updated.data else profile
-    emp_result = sb.table("employees").select("full_name, initials").eq("id", employee_id).execute()
-    emp = emp_result.data[0] if emp_result.data else {}
-
-    return {
-        "status": "claimed",
-        "reward": reward["name"],
-        "xp_spent": reward["cost"],
-        "xp_remaining": up["xp"],
-        "profile": {
-            "xp": up["xp"],
-            "total_xp_earned": up["total_xp_earned"],
-            "level": up["level"],
-            "title": up.get("title", "Newcomer"),
-        }
-    }
+    """Atomically claim a reward using spendable points (never lowers lifetime XP/level)."""
+    return gamification_rewards.claim_reward(get_db(), employee_id, reward_id)
 
 
 # ─── Admin Endpoints ──────────────────────────────────────────
 
+@router.patch("/admin/reward-claims/{claim_id}")
+def admin_update_reward_claim(
+    claim_id: str,
+    data: dict,
+    viewer: dict | None = Depends(get_optional_employee),
+):
+    _require_role(viewer, {"admin", "hr"})
+    actor_id = str((viewer or {}).get("id") or "admin")
+    return gamification_rewards.update_claim_fulfilment(
+        get_db(),
+        claim_id,
+        str(data.get("status") or "fulfilled"),
+        actor_id,
+        note=data.get("admin_note"),
+    )
+
+
+@router.get("/admin/suspicious-flags")
+def admin_suspicious_flags(
+    include_resolved: bool = False,
+    viewer: dict | None = Depends(get_optional_employee),
+):
+    _require_role(viewer, {"admin", "hr"})
+    return {"flags": anti_gaming.list_suspicious_flags(get_db(), include_resolved=include_resolved)}
+
+
+@router.get("/admin/audit")
+def admin_audit_logs(
+    employee_id: str | None = None,
+    limit: int = 100,
+    viewer: dict | None = Depends(get_optional_employee),
+):
+    _require_role(viewer, {"admin", "hr"})
+    return {"logs": gamification_audit.list_audit_logs(get_db(), limit=limit, employee_id=employee_id)}
+
+
+@router.get("/admin/analytics")
+def admin_analytics(viewer: dict | None = Depends(get_optional_employee)):
+    """Aggregate-only gamification analytics for HR/admin (no individual ranking export)."""
+    _require_role(viewer, {"admin", "hr"})
+    sb = get_db()
+    gamification_ledger.ensure_sqlite_ledger_schema(sb)
+    profiles = sb.table("gamification_profiles").select("level, total_xp_earned, streak_days").execute().data or []
+    ledger_rows = sb.table("xp_ledger").select("source_module, amount").execute().data or []
+    claims = sb.table("reward_claims").select("status").execute().data or []
+    by_module: dict[str, int] = {}
+    for row in ledger_rows:
+        mod = str(row.get("source_module") or "gamification")
+        by_module[mod] = by_module.get(mod, 0) + max(0, int(row.get("amount") or 0))
+    return {
+        "active_players": len(profiles),
+        "total_xp_awarded": sum(int(p.get("total_xp_earned") or 0) for p in profiles),
+        "avg_level": round(sum(int(p.get("level") or 1) for p in profiles) / max(1, len(profiles)), 2),
+        "xp_by_module": by_module,
+        "total_reward_claims": len(claims),
+        "pending_claims": sum(1 for c in claims if c.get("status", "pending") == "pending"),
+    }
+
+
 @router.post("/admin/challenges", status_code=201)
-def admin_create_challenge(data: ChallengeCreateWithSteps):
+def admin_create_challenge(data: ChallengeCreateWithSteps, viewer: dict | None = Depends(get_optional_employee)):
     """Create a challenge, optionally with ordered AI-evaluated steps."""
+    _require_role(viewer, {"admin", "hr"})
     sb = get_db()
     total_xp = sum(s.xp_value for s in data.steps) if data.steps else data.model_dump().get("xp_reward", 0) or 0
     if not data.steps:
@@ -1054,16 +1090,18 @@ def admin_create_challenge(data: ChallengeCreateWithSteps):
 
 
 @router.patch("/admin/challenges/{challenge_id}")
-def admin_update_challenge(challenge_id: str, data: dict):
+def admin_update_challenge(challenge_id: str, data: dict, viewer: dict | None = Depends(get_optional_employee)):
     """Admin: edit or deactivate a challenge."""
+    _require_role(viewer, {"admin", "hr"})
     sb = get_db()
     result = sb.table("challenges").update(data).eq("id", challenge_id).execute()
     return result.data[0] if result.data else {"status": "updated"}
 
 
 @router.post("/admin/achievements", status_code=201)
-def admin_create_achievement(data: dict):
+def admin_create_achievement(data: dict, viewer: dict | None = Depends(get_optional_employee)):
     """Admin: create or update an achievement."""
+    _require_role(viewer, {"admin", "hr"})
     sb = get_db()
     payload = {
         "id": data.get("id", str(uuid.uuid4())),
@@ -1080,8 +1118,9 @@ def admin_create_achievement(data: dict):
 
 
 @router.post("/admin/rewards", status_code=201)
-def admin_create_reward(data: dict):
+def admin_create_reward(data: dict, viewer: dict | None = Depends(get_optional_employee)):
     """Admin: create a reward item."""
+    _require_role(viewer, {"admin", "hr"})
     sb = get_db()
     payload = {
         "id": data.get("id", str(uuid.uuid4())),
@@ -1092,30 +1131,54 @@ def admin_create_reward(data: dict):
         "category": data.get("category", "General"),
         "available": data.get("available", True),
         "stock": data.get("stock"),
+        "stock_remaining": data.get("stock_remaining", data.get("stock")),
     }
     result = sb.table("reward_items").upsert(payload).execute()
     return result.data[0] if result.data else payload
 
 
 @router.patch("/admin/rewards/{reward_id}")
-def admin_toggle_reward(reward_id: str, data: dict):
+def admin_toggle_reward(reward_id: str, data: dict, viewer: dict | None = Depends(get_optional_employee)):
     """Admin: toggle availability or update a reward."""
+    _require_role(viewer, {"admin", "hr"})
     sb = get_db()
     result = sb.table("reward_items").update(data).eq("id", reward_id).execute()
     return result.data[0] if result.data else {"status": "updated"}
 
 
 @router.post("/admin/xp")
-def admin_grant_xp(data: dict):
-    """Admin: manually grant or deduct XP (goes through full XP service)."""
+def admin_grant_xp(data: dict, viewer: dict | None = Depends(get_optional_employee)):
+    """Admin: manually grant or deduct XP with mandatory reason and audit log."""
+    _require_role(viewer, {"admin", "hr"})
     sb = get_db()
     employee_id = data.get("employee_id")
-    amount = data.get("amount", 0)
-    reason = data.get("reason", "Admin adjustment")
+    amount = int(data.get("amount") or 0)
+    reason = str(data.get("reason") or "").strip()
     if not employee_id:
         raise HTTPException(status_code=400, detail="employee_id required")
+    if not reason:
+        raise HTTPException(status_code=400, detail="A reason is required for manual XP adjustments")
 
-    profile = award_xp(sb, employee_id, amount, reason, "admin", "🔧")
+    res = gamification_ledger.award(
+        sb,
+        employee_id,
+        amount,
+        reason,
+        "admin",
+        "admin",
+        "admin_adjust",
+        str(uuid.uuid4()),
+        actor_id=(viewer or {}).get("id"),
+        emoji="🔧",
+    )
+    profile = res.get("profile") or {}
+    gamification_audit.log_audit(
+        sb,
+        "admin.xp_adjusted",
+        f"Adjusted {amount:+d} XP: {reason}",
+        employee_id=employee_id,
+        actor_id=(viewer or {}).get("id"),
+    )
     return {"status": "ok", "new_xp": profile.get("xp"), "new_level": profile.get("level")}
 
 
@@ -1297,8 +1360,7 @@ def submit_step(employee_id: str, challenge_id: str, step_id: str, data: SubmitS
     from app.services.challenge_evaluator import evaluate_submission
 
     sb = get_db()
-
-    # Fetch the step
+    gamification_challenges.validate_submission_storage_path(employee_id, data.storage_path)
     step_res = sb.table("challenge_steps").select("*").eq("id", step_id).execute()
     if not step_res.data:
         raise HTTPException(status_code=404, detail="Step not found")
@@ -1355,9 +1417,12 @@ def submit_step(employee_id: str, challenge_id: str, step_id: str, data: SubmitS
     sb.table("submissions").update({"status": final_status}).eq("id", sub_id).execute()
 
     # Award XP if passed
-    if result.passed and result.xp_awarded > 0:
+    # Award XP if passed (minus any recorded hint penalty)
+    hint_penalty = gamification_challenges.total_hint_penalty(sb, employee_id, step_id)
+    effective_xp = max(0, int(result.xp_awarded) - hint_penalty) if result.passed else 0
+    if result.passed and effective_xp > 0:
         award_xp(
-            sb, employee_id, result.xp_awarded,
+            sb, employee_id, effective_xp,
             f"Step '{step['title']}' passed", "challenge", "🎯",
             idempotency_key=f"challenge_step:{sub_id}",
         )
@@ -1449,6 +1514,14 @@ def get_step_hint(employee_id: str, challenge_id: str, step_id: str, data: HintR
         instructions=step["instructions"],
         hint_level=hint_level,
         max_xp=step.get("xp_value", 200),
+    )
+    gamification_challenges.record_hint_use(
+        sb,
+        employee_id,
+        challenge_id,
+        step_id,
+        hint_level,
+        int(result.get("xp_penalty") or 0),
     )
     return HintResponse(**result)
 
