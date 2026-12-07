@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS leaderboard_snapshots (
 
 -- 5. Privacy & Wellbeing Preferences
 CREATE TABLE IF NOT EXISTS gamification_privacy (
+    id TEXT,
     employee_id TEXT PRIMARY KEY,
     leaderboard_opt_in BOOLEAN NOT NULL DEFAULT TRUE,
     anonymous_display BOOLEAN NOT NULL DEFAULT FALSE,

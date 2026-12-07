@@ -88,6 +88,7 @@ def ensure_sqlite_ledger_schema(sb: Client) -> None:
             created_at TEXT NOT NULL
         )""",
         """CREATE TABLE IF NOT EXISTS gamification_privacy (
+            id TEXT,
             employee_id TEXT PRIMARY KEY,
             leaderboard_opt_in INTEGER NOT NULL DEFAULT 1,
             anonymous_display INTEGER NOT NULL DEFAULT 0,
@@ -152,6 +153,7 @@ def ensure_sqlite_ledger_schema(sb: Client) -> None:
         ("reward_claims", "idempotency_key", "ALTER TABLE reward_claims ADD COLUMN idempotency_key TEXT"),
         ("reward_claims", "fulfilled_at", "ALTER TABLE reward_claims ADD COLUMN fulfilled_at TEXT"),
         ("reward_claims", "admin_note", "ALTER TABLE reward_claims ADD COLUMN admin_note TEXT"),
+        ("gamification_privacy", "id", "ALTER TABLE gamification_privacy ADD COLUMN id TEXT"),
     ]
     for table, col, alter_sql in alter_checks:
         try:
