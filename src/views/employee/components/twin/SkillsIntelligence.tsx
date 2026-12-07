@@ -1,474 +1,555 @@
-import React, { useState } from 'react';
-import { Search, ShieldCheck, Sparkles, Cpu, Award, Zap, Flame, X, Edit2, Trash2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Award,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  Clock,
+  Crosshair,
+  Edit2,
+  History,
+  Loader2,
+  Network,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+  X,
+} from 'lucide-react';
+import type { Skill } from '../../../../lib/api/employee';
+import type { SkillHistoryEntry } from '../../../../lib/api/skills';
+import { useKnowledge, useSkills } from '../../../../hooks/twin';
+import { useToast } from '../../../../components/ui/Toast';
+import { SectionCard } from '../../../../components/ui/SectionCard';
+import { ErrorState } from '../../../../components/ui/ErrorState';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 
 interface SkillsIntelligenceProps {
-  skillsData: any;
-  updateSkill?: (skillId: string, skillData: any) => Promise<void>;
-  deleteSkill?: (skillId: string) => Promise<void>;
+  employeeId: string;
 }
 
-export const SkillsIntelligence: React.FC<SkillsIntelligenceProps> = ({ skillsData, updateSkill, deleteSkill }) => {
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [editingSkill, setEditingSkill] = useState<any>(null);
-  const [editForm, setEditForm] = useState({ proficiency: 0, experience: 0, category: '' });
+const SOURCE_LABELS: Record<string, string> = {
+  document: 'Document (AI)',
+  assessment: 'Assessment',
+  manager: 'Manager',
+  milestone_evidence: 'Milestone',
+  challenge: 'Challenge',
+  peer: 'Peer',
+  manual: 'Self-reported',
+};
 
-  const allSkills = Object.values(skillsData || {}).flat() as any[];
-  const categories = ['All', ...Object.keys(skillsData || {})];
-
-  const categorySkills = selectedCategory === 'All'
-    ? allSkills
-    : ((skillsData || {})[selectedCategory] || []);
-
-  const filteredSkills = categorySkills.filter((s: any) => {
-    const q = searchQuery.toLowerCase();
-    const name = String(s.name || '').toLowerCase();
-    const cat = String(s.category || selectedCategory || '').toLowerCase();
-    return !q || name.includes(q) || cat.includes(q);
+function Sparkline({ points }: { points: number[] }) {
+  if (points.length < 2) return null;
+  const width = 56;
+  const height = 18;
+  const coords = points.map((val, idx) => {
+    const x = (idx / (points.length - 1)) * width;
+    const y = height - ((Math.max(1, Math.min(10, val)) - 1) / 9) * (height - 4) - 2;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
+  return (
+    <svg width={width} height={height} className="shrink-0" aria-hidden="true">
+      <polyline
+        fill="none"
+        stroke="#2563eb"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={coords.join(' ')}
+      />
+    </svg>
+  );
+}
 
-  const totalSkills = allSkills.length;
-  const expertCount = allSkills.filter((s: any) => s.proficiency >= 90).length;
-  const avgProficiency = Math.round(allSkills.reduce((acc: number, s: any) => acc + s.proficiency, 0) / (totalSkills || 1));
+export const SkillsIntelligence: React.FC<SkillsIntelligenceProps> = ({ employeeId }) => {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const {
+    skillsQuery,
+    historyQuery,
+    upsertSkill,
+    updateSkill,
+    deleteSkill,
+    approveProposal,
+    rejectProposal,
+  } = useSkills(employeeId);
+  const { certificationsQuery } = useKnowledge(employeeId);
 
-  const handleEdit = (skill: any) => {
-    setEditingSkill(skill);
-    setEditForm({
-      proficiency: skill.proficiency,
-      experience: skill.experience || 0,
-      category: skill.category,
-    });
-  };
+  const [showAdd, setShowAdd] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newCategory, setNewCategory] = useState('Technical');
+  const [newProf, setNewProf] = useState(6);
+  const [newTarget, setNewTarget] = useState(8);
 
-  const handleSaveEdit = async () => {
-    if (updateSkill && editingSkill) {
-      await updateSkill(editingSkill.id, editForm);
-      setEditingSkill(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editProf, setEditProf] = useState(6);
+  const [showHistory, setShowHistory] = useState(false);
+
+  const skills = skillsQuery.data ?? [];
+  const history = historyQuery.data ?? [];
+  const certifications = certificationsQuery.data ?? [];
+
+  const pendingProposals = useMemo(
+    () => skills.filter((s) => !s.verified && (s.source || '').toLowerCase() === 'document'),
+    [skills]
+  );
+
+  const verifiedOrActiveSkills = useMemo(
+    () => skills.filter((s) => s.verified || (s.source || '').toLowerCase() !== 'document'),
+    [skills]
+  );
+
+  const grouped = useMemo(() => {
+    const map: Record<string, Skill[]> = {};
+    for (const sk of verifiedOrActiveSkills) {
+      const cat = sk.category || 'Technical';
+      if (!map[cat]) map[cat] = [];
+      map[cat].push(sk);
+    }
+    return map;
+  }, [verifiedOrActiveSkills]);
+
+  const historyBySkill = useMemo(() => {
+    const map: Record<string, SkillHistoryEntry[]> = {};
+    for (const h of history) {
+      const key = (h.skill_name || '').toLowerCase();
+      if (!map[key]) map[key] = [];
+      map[key].push(h);
+    }
+    return map;
+  }, [history]);
+
+  const handleAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    try {
+      await upsertSkill.mutateAsync({
+        name: newName.trim(),
+        category: newCategory,
+        proficiency: newProf,
+        source: 'manual',
+        verified: true,
+        note: 'Added manually in Skill DNA',
+      });
+      setNewName('');
+      setShowAdd(false);
+      toast.success('Skill added', `${newName.trim()} (${newProf}/10) saved and synced across modules.`);
+    } catch (err) {
+      toast.error('Could not add skill', err instanceof Error ? err.message : 'Please try again.');
     }
   };
 
-  const handleCancelEdit = () => {
-    setEditingSkill(null);
-    setEditForm({ proficiency: 0, experience: 0, category: '' });
-  };
-
-  const handleDelete = async (skillId: string) => {
-    if (deleteSkill && confirm('Are you sure you want to delete this skill?')) {
-      await deleteSkill(skillId);
+  const handleSaveEdit = async (skill: Skill) => {
+    try {
+      await updateSkill.mutateAsync({
+        skillId: skill.id,
+        data: { proficiency: editProf, source: 'manual', note: 'Updated in Skill DNA' },
+      });
+      setEditingId(null);
+      toast.success('Skill updated', `${skill.name} updated to ${editProf}/10.`);
+    } catch (err) {
+      toast.error('Failed to update skill', err instanceof Error ? err.message : 'Please try again.');
     }
   };
 
-  // Light-theme category card styles — clean on white glass
-  const getCategoryStyles = (category: string) => {
-    switch (category) {
-      case 'AI & ML':
-        return {
-          cardBg: 'linear-gradient(135deg, rgba(124,58,237,0.08) 0%, rgba(99,102,241,0.04) 100%)',
-          borderColor: 'rgba(124,58,237,0.25)',
-          glowShadow: '0 8px 20px -5px rgba(124,58,237,0.1)',
-          badgeBg: 'rgba(124,58,237,0.12)',
-          badgeText: '#7c3aed',
-          progressBar: 'linear-gradient(90deg, #7c3aed 0%, #9333ea 50%, #ec4899 100%)',
-          progressGlow: '0 0 8px rgba(124,58,237,0.3)',
-          accentColor: '#7c3aed',
-          titleColor: '#0f172a',
-        };
-      case 'Engineering':
-        return {
-          cardBg: 'linear-gradient(135deg, rgba(6,182,212,0.08) 0%, rgba(14,165,233,0.04) 100%)',
-          borderColor: 'rgba(6,182,212,0.2)',
-          glowShadow: '0 8px 20px -5px rgba(6,182,212,0.1)',
-          badgeBg: 'rgba(6,182,212,0.12)',
-          badgeText: '#06b6d4',
-          progressBar: 'linear-gradient(90deg, #06b6d4 0%, #2563eb 100%)',
-          progressGlow: '0 0 8px rgba(6,182,212,0.3)',
-          accentColor: '#06b6d4',
-          titleColor: '#0f172a',
-        };
-      case 'Product':
-        return {
-          cardBg: 'linear-gradient(135deg, rgba(16,185,129,0.08) 0%, rgba(5,150,105,0.04) 100%)',
-          borderColor: 'rgba(16,185,129,0.2)',
-          glowShadow: '0 8px 20px -5px rgba(16,185,129,0.1)',
-          badgeBg: 'rgba(16,185,129,0.12)',
-          badgeText: '#10b981',
-          progressBar: 'linear-gradient(90deg, #10b981 0%, #059669 100%)',
-          progressGlow: '0 0 8px rgba(16,185,129,0.3)',
-          accentColor: '#10b981',
-          titleColor: '#0f172a',
-        };
-      case 'Leadership':
-        return {
-          cardBg: 'linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(249,115,22,0.04) 100%)',
-          borderColor: 'rgba(245,158,11,0.2)',
-          glowShadow: '0 8px 20px -5px rgba(245,158,11,0.1)',
-          badgeBg: 'rgba(245,158,11,0.12)',
-          badgeText: '#f59e0b',
-          progressBar: 'linear-gradient(90deg, #f59e0b 0%, #ea580c 100%)',
-          progressGlow: '0 0 8px rgba(245,158,11,0.3)',
-          accentColor: '#f59e0b',
-          titleColor: '#0f172a',
-        };
-      default:
-        return {
-          cardBg: 'linear-gradient(135deg, rgba(168,85,247,0.08) 0%, rgba(236,72,153,0.04) 100%)',
-          borderColor: 'rgba(168,85,247,0.2)',
-          glowShadow: '0 8px 20px -5px rgba(168,85,247,0.1)',
-          badgeBg: 'rgba(168,85,247,0.12)',
-          badgeText: '#a855f7',
-          progressBar: 'linear-gradient(90deg, #a855f7 0%, #d946ef 100%)',
-          progressGlow: '0 0 8px rgba(168,85,247,0.3)',
-          accentColor: '#a855f7',
-          titleColor: '#0f172a',
-        };
+  const handleDelete = async (skill: Skill) => {
+    try {
+      await deleteSkill.mutateAsync(skill.id);
+      toast.info('Skill removed', `${skill.name} removed from your Skill DNA.`);
+    } catch (err) {
+      toast.error('Failed to delete skill', err instanceof Error ? err.message : 'Please try again.');
     }
   };
+
+  const handleApprove = async (proposal: Skill) => {
+    try {
+      await approveProposal.mutateAsync({ proposalId: proposal.id, proficiency: proposal.proficiency });
+      toast.success('Skill verified', `${proposal.name} is now verified on your Skill DNA.`);
+    } catch (err) {
+      toast.error('Approval failed', err instanceof Error ? err.message : 'Please try again.');
+    }
+  };
+
+  const handleReject = async (proposal: Skill) => {
+    try {
+      await rejectProposal.mutateAsync(proposal.id);
+      toast.info('Proposal dismissed', `${proposal.name} was rejected.`);
+    } catch (err) {
+      toast.error('Rejection failed', err instanceof Error ? err.message : 'Please try again.');
+    }
+  };
+
+  if (skillsQuery.isLoading) {
+    return (
+      <div className="space-y-3" aria-busy="true">
+        <div className="h-24 rounded-2xl bg-slate-200/70 animate-pulse" />
+        <div className="h-48 rounded-2xl bg-slate-200/60 animate-pulse" />
+      </div>
+    );
+  }
+
+  if (skillsQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load Skill DNA"
+        message={skillsQuery.error instanceof Error ? skillsQuery.error.message : 'Failed to fetch skills.'}
+        onRetry={() => skillsQuery.refetch()}
+      />
+    );
+  }
 
   return (
-    <div
-      className="relative overflow-hidden flex flex-col min-h-0"
-      style={{
-        maxHeight: '620px',
-      }}
-    >
-
-      <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3 mb-5 relative z-10">
-        <div className="flex flex-wrap items-center gap-3">
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: '12px',
-            padding: '8px 14px', borderRadius: '12px',
-            background: 'rgba(248,250,252,0.95)',
-            border: '1px solid rgba(226,232,240,0.9)',
-          }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>
-              <Cpu size={14} style={{ color: '#2563eb' }} /> {totalSkills} <span style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Skills</span>
-            </span>
-            <div style={{ width: 1, height: 14, background: 'rgba(226,232,240,0.9)' }} />
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>
-              <Award size={14} style={{ color: '#d97706' }} /> {expertCount} <span style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Experts</span>
-            </span>
-            <div style={{ width: 1, height: 14, background: 'rgba(226,232,240,0.9)' }} />
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>
-              <Zap size={14} style={{ color: '#10b981' }} /> {avgProficiency}% <span style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Avg</span>
-            </span>
+    <div className="space-y-5">
+      {/* AI-Proposed Skills Review Queue */}
+      {pendingProposals.length > 0 && (
+        <SectionCard
+          title={`AI-Proposed Skills Review Queue (${pendingProposals.length})`}
+          subtitle="Extracted from uploaded documents — confirm or reject before they count as verified"
+          icon={<Sparkles size={18} />}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {pendingProposals.map((prop) => (
+              <div
+                key={prop.id}
+                className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900 truncate">{prop.name}</p>
+                  <p className="text-xs text-slate-600">
+                    {prop.category || 'Technical'} · Proposed {prop.proficiency}/10 ·{' '}
+                    {prop.ai_confidence ?? 70}% AI confidence
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={approveProposal.isPending}
+                    onClick={() => handleApprove(prop)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+                  >
+                    <Check size={13} /> Approve
+                  </button>
+                  <button
+                    type="button"
+                    disabled={rejectProposal.isPending}
+                    onClick={() => handleReject(prop)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-100"
+                  >
+                    <X size={13} /> Reject
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
-        <div style={{ position: 'relative', width: '100%', maxWidth: '240px' }}>
-          <Search size={14} style={{
-            position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)',
-            color: '#2563eb',
-          }} />
-          <input
-            type="text"
-            placeholder="Search skills..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            style={{
-              width: '100%', height: '38px',
-              paddingLeft: '36px', paddingRight: searchQuery ? '36px' : '12px',
-              borderRadius: '12px', fontSize: '12px', fontWeight: 600,
-              background: 'rgba(248, 250, 252, 0.95)',
-              border: '1px solid rgba(226, 232, 240, 0.9)',
-              color: '#0f172a', outline: 'none',
-            }}
-          />
-          {searchQuery && (
+        </SectionCard>
+      )}
+
+      {/* Main Skill DNA */}
+      <SectionCard
+        title="Skill DNA (1–10 Scale)"
+        subtitle="Single verified skill ledger synced with Career Coach, Learning Hub, and Knowledge"
+        icon={<Network size={18} />}
+        action={
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setSearchQuery('')}
-              style={{
-                position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)',
-                background: 'transparent', border: 'none', borderRadius: '50%',
-                width: '18px', height: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                cursor: 'pointer', color: '#94a3b8',
-              }}
+              onClick={() => setShowHistory((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50"
             >
-              <X size={11} />
+              <History size={13} /> {showHistory ? 'Hide history' : `History (${history.length})`}
             </button>
-          )}
-        </div>
-      </div>
-
-      {/* Category Pills */}
-      <div className="flex flex-wrap gap-2 mb-6 relative z-10">
-        {categories.map(cat => {
-          const isActive = selectedCategory === cat;
-          return (
             <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              style={{
-                padding: '6px 16px', borderRadius: '99px', fontSize: '11px', fontWeight: 800,
-                background: isActive ? 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)' : 'rgba(255,255,255,0.7)',
-                color: isActive ? 'white' : '#64748b',
-                border: isActive ? '1px solid rgba(59,130,246,0.3)' : '1px solid rgba(226, 232, 240, 0.8)',
-                boxShadow: isActive ? '0 0 15px rgba(59,130,246,0.25)' : 'none',
-                cursor: 'pointer', transition: 'all 0.2s',
-                display: 'flex', alignItems: 'center', gap: '5px',
-              }}
+              type="button"
+              onClick={() => setShowAdd((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700"
             >
-              {cat === 'All' && <Sparkles size={12} style={{ color: isActive ? '#fde68a' : '#64748b' }} />}
-              {cat}
+              <Plus size={13} /> Add skill
             </button>
-          );
-        })}
-      </div>
-
-      {/* Skill Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 relative z-10" style={{ overflowY: 'auto', flex: 1, paddingRight: '4px' }}>
-        <AnimatePresence>
-          {filteredSkills.map((skill: any, index: number) => {
-            const style = getCategoryStyles(skill.category);
-            const isExpert = skill.proficiency >= 90;
-            return (
-              <motion.div
-                key={skill.name}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ delay: index * 0.04, duration: 0.25 }}
-                className="relative"
-                style={{
-                  padding: '18px 18px 16px',
-                  borderRadius: '18px',
-                  background: style.cardBg,
-                  border: `1px solid ${style.borderColor}`,
-                  boxShadow: style.glowShadow,
-                  transition: 'all 0.2s',
-                  height: 'auto',
-                  minHeight: '140px',
-                }}
-              >
-                {/* Top gradient accent bar */}
-                <div style={{
-                  position: 'absolute', top: 0, left: 0, right: 0, height: '2px',
-                  background: style.progressBar,
-                }} />
-
-                {/* Skill Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <h4 style={{ fontSize: '14px', fontWeight: 800, color: style.titleColor }}>
-                      {skill.name}
-                    </h4>
-                    {skill.verified && (
-                      <span style={{
-                        display: 'flex', alignItems: 'center', gap: '3px',
-                        padding: '2px 7px', borderRadius: '99px', fontSize: '9px', fontWeight: 700,
-                        background: 'rgba(16,185,129,0.15)', color: '#34d399',
-                        border: '1px solid rgba(16,185,129,0.25)',
-                      }}>
-                        <ShieldCheck size={9} /> Verified
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{
-                      padding: '3px 10px', borderRadius: '99px', fontSize: '10px', fontWeight: 800,
-                      textTransform: 'uppercase', letterSpacing: '0.04em',
-                      background: isExpert ? 'linear-gradient(90deg, #f59e0b, #ea580c)' : style.badgeBg,
-                      color: isExpert ? 'white' : style.badgeText,
-                      border: isExpert ? 'none' : `1px solid ${style.borderColor}`,
-                      boxShadow: isExpert ? '0 0 10px rgba(245,158,11,0.4)' : 'none',
-                    }}>
-                      {isExpert ? '★ Expert' : skill.proficiency >= 70 ? 'Advanced' : 'Intermediate'}
-                    </span>
-                    {updateSkill && (
-                      <button
-                        onClick={() => handleEdit(skill)}
-                        style={{
-                          padding: '4px', borderRadius: '6px',
-                          background: 'rgba(59,130,246,0.1)', color: '#3b82f6',
-                          border: '1px solid rgba(59,130,246,0.2)', cursor: 'pointer',
-                        }}
-                        title="Edit skill"
-                      >
-                        <Edit2 size={12} />
-                      </button>
-                    )}
-                    {deleteSkill && (
-                      <button
-                        onClick={() => handleDelete(skill.id)}
-                        style={{
-                          padding: '4px', borderRadius: '6px',
-                          background: 'rgba(239,68,68,0.1)', color: '#ef4444',
-                          border: '1px solid rgba(239,68,68,0.2)', cursor: 'pointer',
-                        }}
-                        title="Delete skill"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Category + Experience */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-                  <span style={{
-                    padding: '2px 8px', borderRadius: '6px', fontSize: '10px', fontWeight: 700,
-                    background: style.badgeBg, color: style.badgeText,
-                    border: `1px solid ${style.borderColor}`,
-                  }}>
-                    {skill.category}
-                  </span>
-                  <span style={{ fontSize: '11px', color: '#475569', fontWeight: 600 }}>
-                    • {skill.experience} Yrs Exp.
-                  </span>
-                </div>
-
-                {/* Progress bar */}
-                <div style={{ paddingTop: '12px', borderTop: `1px solid ${style.borderColor}` }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 800, color: style.accentColor, display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Flame size={13} style={{ color: style.accentColor }} />
-                      {skill.proficiency}% Mastery
-                    </span>
-                    <span style={{
-                      fontSize: '10px', fontWeight: 800, color: '#64748b',
-                      padding: '2px 8px', borderRadius: '6px',
-                      background: 'rgba(248, 250, 252, 0.8)', border: '1px solid rgba(226, 232, 240, 0.8)',
-                    }}>
-                      Lv {Math.ceil(skill.proficiency / 20)}/5
-                    </span>
-                  </div>
-                  <div style={{ height: '8px', background: 'rgba(226, 232, 240, 0.8)', borderRadius: '99px', overflow: 'hidden' }}>
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${skill.proficiency}%` }}
-                      transition={{ duration: 1, delay: 0.1 + index * 0.05, ease: 'easeOut' }}
-                      style={{
-                        height: '100%', borderRadius: '99px',
-                        background: style.progressBar,
-                        boxShadow: style.progressGlow,
-                      }}
-                    />
-                  </div>
-                </div>
-              </motion.div>
-            );
-          })}
-
-          {filteredSkills.length === 0 && (
-            <div
-              className="col-span-full py-16 text-center"
-              style={{
-                color: '#64748b', fontSize: '13px', fontWeight: 600,
-                background: 'rgba(248, 250, 252, 0.8)',
-                border: '1px dashed rgba(226, 232, 240, 0.8)',
-                borderRadius: '16px',
-              }}
-            >
-              No skills found matching "{searchQuery}".
-            </div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* Edit Modal */}
-      <AnimatePresence>
-        {editingSkill && (
-          <div
-            style={{
-              position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-              background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              zIndex: 1000,
-            }}
-            onClick={handleCancelEdit}
+          </div>
+        }
+      >
+        {showAdd && (
+          <form
+            onSubmit={handleAdd}
+            className="mb-5 rounded-xl border border-blue-200 bg-blue-50/40 p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
           >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              onClick={e => e.stopPropagation()}
-              style={{
-                background: 'white', padding: '24px', borderRadius: '16px',
-                width: '90%', maxWidth: '400px', boxShadow: '0 20px 40px rgba(0,0,0,0.2)',
-              }}
-            >
-              <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a', marginBottom: '16px' }}>
-                Edit Skill: {editingSkill.name}
-              </h3>
-              
-              <div style={{ marginBottom: '16px' }}>
-                <label style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '6px' }}>
-                  Proficiency (0-100)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={editForm.proficiency}
-                  onChange={e => setEditForm({ ...editForm, proficiency: parseInt(e.target.value) || 0 })}
-                  style={{
-                    width: '100%', padding: '10px', borderRadius: '8px',
-                    border: '1px solid rgba(226, 232, 240, 0.8)', fontSize: '14px',
-                  }}
-                />
-              </div>
+            <label className="block sm:col-span-2">
+              <span className="text-xs font-semibold text-slate-700">Skill name</span>
+              <input
+                type="text"
+                required
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="e.g. Kubernetes"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-slate-700">Category</span>
+              <select
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+              >
+                <option value="Technical">Technical</option>
+                <option value="Cloud & DevOps">Cloud & DevOps</option>
+                <option value="Data & AI">Data & AI</option>
+                <option value="Leadership">Leadership</option>
+                <option value="Domain">Domain</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-slate-700">Proficiency (1–10): {newProf}</span>
+              <input
+                type="range"
+                min={1}
+                max={10}
+                value={newProf}
+                onChange={(e) => setNewProf(Number(e.target.value))}
+                className="mt-2 w-full"
+              />
+            </label>
+            <div className="sm:col-span-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAdd(false)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={upsertSkill.isPending}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700"
+              >
+                {upsertSkill.isPending && <Loader2 size={13} className="animate-spin" />}
+                Save Skill
+              </button>
+            </div>
+          </form>
+        )}
 
-              <div style={{ marginBottom: '16px' }}>
-                <label style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '6px' }}>
-                  Experience (Years)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.5"
-                  value={editForm.experience}
-                  onChange={e => setEditForm({ ...editForm, experience: parseFloat(e.target.value) || 0 })}
-                  style={{
-                    width: '100%', padding: '10px', borderRadius: '8px',
-                    border: '1px solid rgba(226, 232, 240, 0.8)', fontSize: '14px',
-                  }}
-                />
-              </div>
+        {verifiedOrActiveSkills.length === 0 ? (
+          <EmptyState
+            icon={<Network size={28} />}
+            title="No skills recorded yet"
+            description="Add a skill manually or upload a CV in Knowledge to extract your Skill DNA."
+          />
+        ) : (
+          <div className="space-y-5">
+            {Object.entries(grouped).map(([category, items]) => (
+              <div key={category}>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
+                  {category} ({items.length})
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {items.map((skill) => {
+                    const skHistory = (historyBySkill[skill.name.toLowerCase()] ?? [])
+                      .slice(0, 6)
+                      .map((h) => h.new_proficiency)
+                      .reverse();
+                    const isEditing = editingId === skill.id;
+                    const srcLabel = SOURCE_LABELS[(skill.source || 'manual').toLowerCase()] || skill.source;
 
-              <div style={{ marginBottom: '20px' }}>
-                <label style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '6px' }}>
-                  Category
-                </label>
-                <select
-                  value={editForm.category}
-                  onChange={e => setEditForm({ ...editForm, category: e.target.value })}
-                  style={{
-                    width: '100%', padding: '10px', borderRadius: '8px',
-                    border: '1px solid rgba(226, 232, 240, 0.8)', fontSize: '14px',
-                    background: 'white',
-                  }}
-                >
-                  {categories.filter(c => c !== 'All').map(cat => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </select>
-              </div>
+                    return (
+                      <div
+                        key={skill.id}
+                        className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-sm font-bold text-slate-900">{skill.name}</span>
+                              {skill.verified ? (
+                                <span
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold"
+                                  title="Verified skill"
+                                >
+                                  <CheckCircle2 size={10} /> Verified
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                                  Unverified
+                                </span>
+                              )}
+                              {skill.manager_validated && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-bold">
+                                  <ShieldCheck size={10} /> Manager
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-1 flex-wrap">
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 font-medium text-slate-700">
+                                {srcLabel}
+                              </span>
+                              {skill.ai_confidence != null && (
+                                <span>{skill.ai_confidence}% conf.</span>
+                              )}
+                              {skill.last_updated && (
+                                <span className="inline-flex items-center gap-0.5">
+                                  <Clock size={10} /> {new Date(skill.last_updated).toLocaleDateString()}
+                                </span>
+                              )}
+                            </div>
+                          </div>
 
-              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                <button
-                  onClick={handleCancelEdit}
-                  style={{
-                    padding: '10px 20px', borderRadius: '8px', fontSize: '14px', fontWeight: 600,
-                    background: 'rgba(226, 232, 240, 0.8)', color: '#64748b',
-                    border: '1px solid rgba(226, 232, 240, 0.8)', cursor: 'pointer',
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSaveEdit}
-                  style={{
-                    padding: '10px 20px', borderRadius: '8px', fontSize: '14px', fontWeight: 600,
-                    background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
-                    color: 'white', border: 'none', cursor: 'pointer',
-                  }}
-                >
-                  Save Changes
-                </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Sparkline points={skHistory} />
+                            {skill.trend === 'up' && <TrendingUp size={14} className="text-emerald-600" />}
+                            {skill.trend === 'down' && <TrendingDown size={14} className="text-amber-600" />}
+                            <span className="text-sm font-extrabold text-slate-900">
+                              {skill.proficiency}/10
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Bar */}
+                        <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full bg-blue-600 rounded-full transition-all"
+                            style={{ width: `${Math.min(100, skill.proficiency * 10)}%` }}
+                          />
+                        </div>
+
+                        {isEditing ? (
+                          <div className="flex items-center gap-2 pt-1">
+                            <input
+                              type="range"
+                              min={1}
+                              max={10}
+                              value={editProf}
+                              onChange={(e) => setEditProf(Number(e.target.value))}
+                              className="flex-1"
+                            />
+                            <span className="text-xs font-bold w-10 text-right">{editProf}/10</span>
+                            <button
+                              type="button"
+                              onClick={() => handleSaveEdit(skill)}
+                              className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-semibold"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingId(null)}
+                              className="px-2 py-1 rounded-lg border border-slate-200 text-xs"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/learning-hub?skill=${encodeURIComponent(skill.name)}`)}
+                                className="inline-flex items-center gap-1 text-emerald-700 font-semibold hover:underline"
+                              >
+                                <BookOpen size={12} /> Close gap in Learning
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/career-coach?skill=${encodeURIComponent(skill.name)}`)}
+                                className="inline-flex items-center gap-1 text-indigo-700 font-semibold hover:underline"
+                              >
+                                <Crosshair size={12} /> Career
+                              </button>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                aria-label={`Edit ${skill.name}`}
+                                onClick={() => {
+                                  setEditingId(skill.id);
+                                  setEditProf(skill.proficiency);
+                                }}
+                                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                              >
+                                <Edit2 size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Delete ${skill.name}`}
+                                onClick={() => handleDelete(skill)}
+                                className="p-1.5 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </motion.div>
+            ))}
           </div>
         )}
-      </AnimatePresence>
+
+        {showHistory && (
+          <div className="mt-5 pt-4 border-t border-slate-200">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Skill Change Audit History
+            </h3>
+            {history.length === 0 ? (
+              <p className="text-xs text-slate-500">No skill history entries recorded yet.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100 text-xs">
+                {history.slice(0, 15).map((h) => (
+                  <li key={h.id} className="py-2 flex items-center justify-between gap-3">
+                    <div>
+                      <span className="font-semibold text-slate-900">{h.skill_name}</span>{' '}
+                      <span className="text-slate-600">
+                        ({h.previous_proficiency ?? '—'} → {h.new_proficiency}/10)
+                      </span>{' '}
+                      <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
+                        {h.source}
+                      </span>
+                      {h.note && <span className="text-slate-500 ml-1.5">· {h.note}</span>}
+                    </div>
+                    <span className="text-slate-400 shrink-0">
+                      {new Date(h.created_at).toLocaleString()}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </SectionCard>
+
+      {/* Certifications inside Skills */}
+      <SectionCard
+        title="Certifications"
+        subtitle="Verified credentials attached to your Skill DNA"
+        icon={<Award size={18} />}
+      >
+        {certifications.length === 0 ? (
+          <EmptyState
+            title="No certifications yet"
+            description="Upload a certificate in Knowledge or add one via Learning Hub."
+          />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {certifications.map((cert: Record<string, unknown>, idx) => (
+              <div
+                key={String(cert.id ?? idx)}
+                className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs"
+              >
+                <p className="font-bold text-slate-900">{String(cert.name || cert.title || 'Certification')}</p>
+                <p className="text-slate-500 mt-0.5">
+                  {String(cert.issuer || 'Verified Credential')}
+                  {cert.date_obtained ? ` · ${String(cert.date_obtained)}` : ''}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </SectionCard>
     </div>
   );
 };
