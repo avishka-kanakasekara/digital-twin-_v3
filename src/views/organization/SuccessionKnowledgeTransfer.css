@@ -154,7 +154,7 @@
 }
 
 .sx-scope .sx-select {
-  min-width: 240px;
+  min-width: min(240px, 100%);
 }
 
 /* Cards and controls */
@@ -489,6 +489,8 @@
   .sx-work__list {
     position: sticky;
     top: 0;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
   }
 }
 
@@ -611,12 +613,18 @@
 
 .sx-exposure {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: 1fr;
   gap: 1rem;
   margin-top: 1rem;
   padding-top: 1rem;
   border-top: 1px dashed var(--sx-line);
   align-items: center;
+}
+
+@media (min-width: 600px) {
+  .sx-exposure {
+    grid-template-columns: auto 1fr;
+  }
 }
 
 .sx-exposure__score {
@@ -653,7 +661,7 @@
 
 .sx-exposure__bars > div {
   display: grid;
-  grid-template-columns: 140px 1fr 44px;
+  grid-template-columns: minmax(100px, 140px) 1fr 44px;
   gap: 0.6rem;
   align-items: center;
   font-size: 0.8rem;
@@ -823,7 +831,7 @@
   padding: 0.7rem 0.85rem;
 }
 
-@container (max-width: 640px) {
+@container (max-width: 720px) {
   .sx-cand__main {
     grid-template-columns: 34px 34px minmax(0, 1fr) auto;
     grid-template-areas:
@@ -1115,6 +1123,7 @@
 
 .sx-task {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
   align-items: flex-start;
   padding: 0.7rem 0.8rem;
@@ -1483,6 +1492,7 @@
 
 .sx-emp__gaps li {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
   align-items: center;
   justify-content: space-between;

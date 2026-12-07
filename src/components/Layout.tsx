@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Users, Activity, Crosshair, BarChart3, AlertTriangle, Users2, Search, Building2, UserCircle, Briefcase, Trophy, Brain, BrainCircuit, Settings, LogOut, Bell, UserCog, ShieldCheck, Menu, X } from 'lucide-react';
+import { transferAPI } from '../lib/api';
 import { SearchModal } from './SearchModal';
 import { Modal } from './Modal';
 import { GlobalAIChatbot } from './chat/GlobalAIChatbot';
@@ -16,6 +17,12 @@ export const Layout: React.FC = () => {
   const displayRole = person?.role || 'Employee';
   const [isSearchOpen, setIsSearchOpen] = React.useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = React.useState(false);
+  const [transfers, setTransfers] = React.useState<Awaited<ReturnType<typeof transferAPI.notices>>>([]);
+  React.useEffect(() => {
+    let active = true;
+    if (isNotificationsOpen) transferAPI.notices().then(rows => { if (active) setTransfers(rows); }).catch(() => { if (active) setTransfers([]); });
+    return () => { active = false; };
+  }, [isNotificationsOpen]);
   const [isProfileOpen, setIsProfileOpen] = React.useState(false);
   const [navOpen, setNavOpen] = React.useState(false);
   const navigate = useNavigate();
@@ -32,7 +39,7 @@ export const Layout: React.FC = () => {
     { name: 'Scenario Simulator', path: '/simulator', icon: <Activity size={20} /> },
     { name: 'Internal Talent Marketplace', path: '/talent-marketplace', icon: <Briefcase size={20} /> },
     { name: 'Team Builder Engine', path: '/team-builder', icon: <Users2 size={20} /> },
-    { name: 'Succession & Knowledge Transfer', path: '/succession', icon: <ShieldCheck size={20} /> },
+    { name: 'Succession Transfer Service', path: '/succession', icon: <ShieldCheck size={20} /> },
   ];
 
   const empNavItems = [
@@ -75,10 +82,10 @@ export const Layout: React.FC = () => {
                 key={item.path}
                 to={item.path}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-                    isActive 
-                      ? 'bg-white shadow-sm text-primary font-bold border border-[var(--border-subtle)]' 
-                      : 'text-secondary hover:bg-white/50 hover:text-primary'
+                  `flex items-center gap-3 px-4 py-3 rounded-xl border transition-colors duration-150 ${
+                    isActive
+                      ? 'bg-white shadow-sm text-blue-600 font-bold border-slate-200/80'
+                      : 'border-transparent text-slate-600 font-medium hover:bg-white/60 hover:text-slate-900'
                   }`
                 }
               >
@@ -101,10 +108,10 @@ export const Layout: React.FC = () => {
                 key={item.path}
                 to={item.path}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-                    isActive 
-                      ? 'bg-white shadow-sm text-primary font-bold border border-[var(--border-subtle)]' 
-                      : 'text-secondary hover:bg-white/50 hover:text-primary'
+                  `flex items-center gap-3 px-4 py-3 rounded-xl border transition-colors duration-150 ${
+                    isActive
+                      ? 'bg-white shadow-sm text-blue-600 font-bold border-slate-200/80'
+                      : 'border-transparent text-slate-600 font-medium hover:bg-white/60 hover:text-slate-900'
                   }`
                 }
               >
@@ -183,6 +190,11 @@ export const Layout: React.FC = () => {
       <Modal isOpen={isNotificationsOpen} onClose={() => setIsNotificationsOpen(false)} title="System Notifications">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 max-h-[300px] overflow-y-auto pr-2">
+            {transfers.map(n => <button key={n.id} className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-left" onClick={() => {setIsNotificationsOpen(false); navigate('/succession?role='+encodeURIComponent(n.id));}}>
+              <b className="text-sm text-emerald-800">Knowledge transfer completed</b>
+              <p className="mt-1 text-xs">{n.title} → {n.successor}</p>
+              <time className="text-xs text-slate-500">{new Date(n.at).toLocaleString()}</time>
+            </button>)}
             <div className="p-4 bg-warning-light/30 border border-warning/20 rounded-xl flex gap-3 items-start">
               <AlertTriangle size={18} className="text-warning shrink-0 mt-0.5" />
               <div>

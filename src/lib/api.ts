@@ -2410,3 +2410,27 @@ export default {
   workforce: workforceAPI,
   knowledge: knowledgeAPI,
 };
+
+export interface TransferPerson { id: string; full_name: string; initials: string; role: string | null }
+export interface TransferArtifact {
+  key: string; name: string; reference: string; signed: boolean;
+  signers: Record<string, { name: string; at: string }>;
+}
+export interface TransferRole {
+  id: string; title: string; incumbent: TransferPerson; successor: TransferPerson | null;
+  revision: number; window: string | null; readiness: number; progress: number; risk: string;
+  domains: { name: string; holders: TransferPerson[]; coverage: number }[];
+  candidates: { person: TransferPerson; score: number; fit: Record<string, number> }[];
+  steps: { id: string; title: string; week: number; due: string; done: boolean }[];
+  artifacts: TransferArtifact[]; completed_at: string | null;
+  can_manage: boolean; can_work: boolean; can_sign: boolean; can_complete: boolean;
+}
+export const transferAPI = {
+  notices: () => fetchAPI<{id:string; title:string; successor:string; at:string}[]>('/api/succession/transfer-notifications'),
+  list: () => fetchAPI<{roles: TransferRole[]; can_manage: boolean}>('/api/succession/transfers', { timeoutMs: 45000 }),
+  act: (role: TransferRole, action: 'confirm' | 'step' | 'sign' | 'complete',
+        data: {target?: string; done?: boolean; reference?: string} = {}) =>
+    fetchAPI<void>(`/api/succession/transfers/${encodeURIComponent(role.id)}/${action}`, {
+      method: 'POST', body: JSON.stringify({revision: role.revision, ...data}), timeoutMs: 45000,
+    }),
+};

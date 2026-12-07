@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -1167,6 +1167,9 @@ const AskPanel: React.FC<{ persona: Persona; employeeId?: string; managerId?: st
 type Prompt = null | 'role' | 'flag' | 'hr_request' | 'approve' | 'decline' | 'withdraw' | 'plan' | 'task' | 'emergency';
 
 export const SuccessionKnowledgeTransfer: React.FC = () => {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const startingTransfer = params.get('new') === 'critical';
   const { employees, currentEmployee } = useEmployee();
   const [persona, setPersona] = useState<Persona>('hr');
   const [managerId, setManagerId] = useState<string>('');
@@ -1179,7 +1182,7 @@ export const SuccessionKnowledgeTransfer: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [prompt, setPrompt] = useState<Prompt>(null);
+  const [prompt, setPrompt] = useState<Prompt>(startingTransfer ? 'role' : null);
   const [taskPlan, setTaskPlan] = useState<SxPlan | null>(null);
 
   const [note, setNote] = useState('');
@@ -1380,6 +1383,7 @@ export const SuccessionKnowledgeTransfer: React.FC = () => {
         expected_departure_date: roleForm.expected_departure_date || null,
       });
       setSelected(created.id);
+      if (startingTransfer && created.is_business_critical) navigate('/succession?role=' + encodeURIComponent(created.id));
     }, 'Role added to the succession register.');
     setPrompt(null);
   };
@@ -1426,6 +1430,7 @@ export const SuccessionKnowledgeTransfer: React.FC = () => {
           </p>
         </div>
         <div className="sx-head__actions">
+          <Link className="sx-btn" to="/succession">Transfer pipeline</Link>
           <div className="sx-seg" role="tablist" aria-label="View as">
             {PERSONAS.map((p) => (
               <button key={p.id} type="button" role="tab" aria-selected={persona === p.id} className={persona === p.id ? 'is-on' : ''} onClick={() => setPersona(p.id)}>

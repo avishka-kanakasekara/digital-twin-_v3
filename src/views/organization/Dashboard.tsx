@@ -6,12 +6,30 @@ import {
   Zap, ShieldAlert, Layers
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { DomainGraph } from './SuccessionTransfer';
+import { transferAPI, type TransferRole } from '../../lib/api';
 import { mockDrillDownEmployees } from '../../dummy/organization/dashboardData';
 import { useOrganizationMetrics, useOrganizationAnomalies, useOrganizationSkillShortages, useOrganizationRiskProfiles } from '../../hooks/useOrganization';
 import api from '../../lib/api';
 
 export const Dashboard: React.FC = () => {
+  const [params, setParams] = useSearchParams();
+  const graphRole = params.get('knowledgeRole');
+  const [graph, setGraph] = useState<TransferRole | null>(null);
+  const [graphError, setGraphError] = useState('');
+  useEffect(() => {
+    let active = true;
+    setGraph(null);
+    setGraphError('');
+    if (graphRole) transferAPI.list().then(({roles}) => {
+      if (!active) return;
+      const role = roles.find(r => r.id === graphRole);
+      if (role) setGraph(role);
+      else setGraphError('This role is unavailable.');
+    }).catch(() => { if (active) setGraphError('Unable to load knowledge holders.'); });
+    return () => { active = false; };
+  }, [graphRole]);
   const [drillDownInfo, setDrillDownInfo] = useState<{ isOpen: boolean; title: string; category?: string; data?: any[] } | null>(null);
   const [departments, setDepartments] = useState<any[]>([]);
 
@@ -86,6 +104,13 @@ export const Dashboard: React.FC = () => {
   return (
     <div className="flex flex-col gap-6 relative pb-10 w-full">
       
+      <Modal isOpen={!!graphRole} onClose={() => {
+        const next = new URLSearchParams(params);
+        next.delete('knowledgeRole');
+        setParams(next);
+      }} title="Organization Twin knowledge graph">
+        {graph ? <><DomainGraph row={graph}/><Link className="mt-4 inline-block text-sm text-blue-600" to={'/succession?role='+encodeURIComponent(graph.id)}>Open transfer</Link></> : <p role="status">{graphError || 'Loading knowledge holders…'}</p>}
+      </Modal>
       {/* ROW 1: 4 Executive KPI Cards ALWAYS in 1 SINGLE HORIZONTAL LINE */}
       <div className="flex flex-row items-center gap-4 w-full">
         
