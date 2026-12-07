@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from app.services import succession as sx
 from app.services.authorization import access_role, settings_enforce
 from app.services.career.roles import _match_requirement_level
-from app.services.gamification_engine import award_xp
+from app.services.gamification import ledger as gamification_ledger
 
 
 def uid():
@@ -266,5 +266,14 @@ def persist(db, role_id, revision, state, change):
             sx.recompute_progress(db, change["plan_id"])
         elif change["action"] == "complete":
             db.table("kt_plans").update(dict(assurance_status="Verified", validated_by=change["actor"],validated_at=now,updated_at=now)).eq("id",change["plan_id"]).execute()
-            award_xp(db,state["successor_id"],500,"Succession transfer completed","succession")
+            gamification_ledger.award(
+                db,
+                state["successor_id"],
+                500,
+                "Succession transfer completed",
+                "succession",
+                "succession",
+                "succession_transfer",
+                str(role_id),
+            )
         sx._audit(db,"handover",role_id,change["action"],change["actor"],record_id=state["record_id"])

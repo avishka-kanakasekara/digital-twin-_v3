@@ -93,118 +93,37 @@ def award_xp(
     _skip_achievement_check: bool = False,
     _skip_rank_recalc: bool = False,
     idempotency_key: str | None = None,
+    source_module: str | None = None,
 ) -> dict:
-    """
-    Single source of truth for awarding XP.
-    - Deduplicates on (employee_id, idempotency_key) when provided
-    - Writes xp_transactions ledger entry
-    - Recalculates level, next_level_xp, title
-    - Updates streak
-    - Recalculates ranks
-    - Checks achievement unlocks
-    Returns updated profile dict.
-    """
-    _ensure_sqlite_idempotency_col(sb)
-    if idempotency_key:
-        try:
-            existing = (
-                sb.table("xp_transactions")
-                .select("id")
-                .eq("employee_id", employee_id)
-                .eq("idempotency_key", idempotency_key)
-                .limit(1)
-                .execute()
-                .data
-                or []
-            )
-            if existing:
-                return ensure_profile(sb, employee_id)
-        except Exception:
-            pass
+    """Delegate to the single authoritative XP ledger."""
+    from app.services.gamification import ledger
 
-    # 1. Write ledger entry
-    tx_row: dict = {
-        "id": str(uuid.uuid4()),
-        "employee_id": employee_id,
-        "amount": amount,
-        "reason": reason,
-        "category": category,
-        "emoji": emoji,
-    }
-    if idempotency_key:
-        tx_row["idempotency_key"] = idempotency_key
-    try:
-        sb.table("xp_transactions").insert(tx_row).execute()
-    except Exception:
-        # Fallback if column doesn't exist yet in an un-migrated DB
-        tx_row.pop("idempotency_key", None)
-        sb.table("xp_transactions").insert(tx_row).execute()
-
-    # 2. Fetch current profile (auto-create so new employees can earn XP)
-    profile = ensure_profile(sb, employee_id)
-    if not profile:
-        return {}
-
-    now = _utc_now()
-    new_xp = profile["xp"] + amount
-    new_total = profile["total_xp_earned"] + max(0, amount)  # total only goes up
-    level = profile["level"]
-    next_level_xp = profile.get("next_level_xp") or _xp_for_level(level + 1)
-
-    # 3. Level-up loop
-    while new_xp >= next_level_xp:
-        level += 1
-        next_level_xp = _xp_for_level(level + 1)
-
-    # 4. Update streak
-    streak_days = profile.get("streak_days", 0)
-    longest_streak = profile.get("longest_streak", 0)
-    last_activity_str = profile.get("last_activity")
-    if last_activity_str:
-        try:
-            last_dt = datetime.fromisoformat(last_activity_str)
-            if last_dt.tzinfo is None:
-                last_dt = last_dt.replace(tzinfo=timezone.utc)
-            last_date = last_dt.date()
-            today = now.date()
-            if last_date == today:
-                pass  # same day, no change
-            elif last_date == today - __import__('datetime').timedelta(days=1):
-                streak_days += 1
-            else:
-                streak_days = 1  # reset
-        except Exception:
-            streak_days = 1
+    if idempotency_key and ":" in idempotency_key:
+        s_type, s_id = idempotency_key.split(":", 1)
     else:
-        streak_days = 1  # first activity
+        s_type = category or "general"
+        s_id = idempotency_key or str(uuid.uuid4())
 
-    if streak_days > longest_streak:
-        longest_streak = streak_days
-
-    # 5. Persist updates
-    update_payload = {
-        "xp": new_xp,
-        "total_xp_earned": new_total,
-        "level": level,
-        "next_level_xp": next_level_xp,
-        "title": _title_for_level(level),
-        "streak_days": streak_days,
-        "longest_streak": longest_streak,
-        "last_activity": now.isoformat(),
-        "updated_at": now.isoformat(),
-    }
-    sb.table("gamification_profiles").update(update_payload).eq("id", profile["id"]).execute()
-    profile.update(update_payload)
-
-    # 6. Recalculate all ranks (optional — skip for high-frequency events like check-in)
-    if not _skip_rank_recalc:
-        _recalculate_ranks(sb)
-
-    # 7. Check achievement unlocks (avoid infinite recursion)
-    if not _skip_achievement_check:
-        check_achievement_unlocks(sb, employee_id)
-
-    return profile
+    mod = source_module or (
+        "learning" if category in {"learning", "learning_enroll", "assessment", "gap_closure"}
+        else "career" if category in {"career", "career_checkin", "milestone"}
+        else "personal" if category in {"recognition", "recognition_given", "profile", "document", "skill"}
+        else "gamification"
+    )
+    res = ledger.award(
+        sb,
+        employee_id,
+        amount,
+        reason,
+        category,
+        mod,
+        s_type,
+        s_id,
+        emoji=emoji,
+        _skip_achievement_check=_skip_achievement_check,
+        _skip_rank_recalc=_skip_rank_recalc,
+    )
+    return res.get("profile") or ensure_profile(sb, employee_id)
 
 
 # ─── Rank recalculation ───────────────────────────────────────
@@ -398,6 +317,7 @@ def _unlock_achievement(sb: Client, employee_id: str, achievement: dict):
                 category="achievement",
                 emoji=achievement.get("emoji", "🏆"),
                 _skip_achievement_check=True,
+                idempotency_key=f"achievement:{achievement['id']}",
             )
     except Exception as e:
         print(f"[gamification_engine] unlock achievement error: {e}")

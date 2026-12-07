@@ -524,7 +524,15 @@ def verify_challenge(data: ChallengeVerifyRequest):
     has_steps = (steps_count.count or 0) > 0
     if ch_result.data and not has_steps:
         challenge = ch_result.data[0]
-        award_xp(sb, data.employee_id, challenge["xp_reward"], f"Challenge Verified: {challenge['title']}", "challenge", "🎯")
+        award_xp(
+            sb,
+            data.employee_id,
+            challenge["xp_reward"],
+            f"Challenge Verified: {challenge['title']}",
+            "challenge",
+            "🎯",
+            idempotency_key=f"challenge_verify:{data.challenge_id}",
+        )
 
     return {"status": "approved", "completed": True}
 
@@ -581,7 +589,15 @@ def review_submission(data: ManualReviewRequest):
     sb.table("submissions").update({"status": final_status}).eq("id", sub["id"]).execute()
 
     if passed and xp_awarded > 0:
-        award_xp(sb, sub["employee_id"], xp_awarded, f"Step '{step['title']}' passed (admin review)", "challenge", "🎯")
+        award_xp(
+            sb,
+            sub["employee_id"],
+            xp_awarded,
+            f"Step '{step['title']}' passed (admin review)",
+            "challenge",
+            "🎯",
+            idempotency_key=f"step_review:{sub['id']}",
+        )
 
     progress, all_done = _compute_challenge_progress(sb, sub["employee_id"], sub["challenge_id"])
     prog_res = sb.table("challenge_progress").select("id, completed").eq(
@@ -937,10 +953,13 @@ def claim_reward(employee_id: str, reward_id: str):
     if not reward.get("available", True):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Reward not available")
 
-    if profile["xp"] < reward["cost"]:
+    from app.services.gamification import ledger as gamification_ledger
+
+    points_bal = int(profile.get("points_balance") or 0)
+    if points_bal < reward["cost"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Insufficient XP. You have {profile['xp']} XP but need {reward['cost']} XP."
+            detail=f"Insufficient points. You have {points_bal} pts but need {reward['cost']} pts."
         )
 
     existing = sb.table("reward_claims").select("id").eq(
@@ -949,16 +968,20 @@ def claim_reward(employee_id: str, reward_id: str):
     if existing.data:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Reward already claimed")
 
-    # Deduct XP — write negative ledger entry via award_xp
-    deduct_amount = -reward["cost"]
-    award_xp(
-        sb=sb,
-        employee_id=employee_id,
-        amount=deduct_amount,
-        reason=f"Reward Redeemed: {reward['name']}",
-        category="redemption",
-        emoji=reward.get("emoji", "🎁"),
-    )
+    # Spend from separate points_ledger (never lowers lifetime XP or level)
+    try:
+        pts_res = gamification_ledger.adjust_points(
+            sb=sb,
+            employee_id=employee_id,
+            delta=-int(reward["cost"]),
+            reason=f"Reward Redeemed: {reward['name']}",
+            source_type="reward_claim",
+            source_id=reward_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    if pts_res.get("deduplicated"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Reward already claimed")
 
     # Record the claim
     sb.table("reward_claims").insert({
@@ -1335,7 +1358,8 @@ def submit_step(employee_id: str, challenge_id: str, step_id: str, data: SubmitS
     if result.passed and result.xp_awarded > 0:
         award_xp(
             sb, employee_id, result.xp_awarded,
-            f"Step '{step['title']}' passed", "challenge", "🎯"
+            f"Step '{step['title']}' passed", "challenge", "🎯",
+            idempotency_key=f"challenge_step:{sub_id}",
         )
 
     # Recompute overall challenge progress
