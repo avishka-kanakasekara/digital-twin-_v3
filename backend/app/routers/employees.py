@@ -218,71 +218,79 @@ def post_daily_checkin(employee_id: str):
 
 @router.get("/{employee_id}/skills")
 def get_employee_skills(employee_id: str):
-    """Get all skills for an employee."""
+    """Get all skills for an employee (normalized to 1-10 scale)."""
+    from app.services import skills_service
+
     sb = get_db()
-    result = sb.table("skills").select("*").eq("employee_id", employee_id).order("category").order("name").execute()
-    return result.data or []
+    return skills_service.list_skills(sb, employee_id)
 
 
 @router.post("/{employee_id}/skills", response_model=SkillResponse, status_code=status.HTTP_201_CREATED)
 def add_skill(employee_id: str, data: SkillCreate):
-    """Add a new skill to an employee."""
-    sb = get_db()
+    """Add a new skill to an employee via skills_service."""
+    from app.services import skills_service
 
-    # Check employee exists
+    sb = get_db()
     emp = sb.table("employees").select("id").eq("id", employee_id).execute()
     if not emp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
 
-    # Check skill uniqueness
     existing = sb.table("skills").select("id").eq("employee_id", employee_id).eq("name", data.name).execute()
     if existing.data:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Skill already exists")
 
-    skill_data = {
-        "id": str(uuid.uuid4()),
-        "employee_id": employee_id,
-        **data.model_dump(),
-    }
-    result = sb.table("skills").insert(skill_data).execute()
+    dump = data.model_dump()
+    created = skills_service.upsert_skill(
+        sb,
+        employee_id,
+        dump["name"],
+        category=dump.get("category") or "Technical",
+        proficiency=dump.get("proficiency") or 5,
+        source=dump.get("source") or "manual",
+        verified=dump.get("verified"),
+        confidence=dump.get("ai_confidence"),
+        target_level=dump.get("target_level"),
+        note="Created from Skill DNA",
+    )
 
-    # 🎮 Gamification: award XP + check achievements on skill add
     try:
         from app.services.gamification_engine import fire_gamification_event
         fire_gamification_event(sb, employee_id, "skill_added")
     except Exception as gam_err:
         print(f"[gamification] skill_added event error: {gam_err}")
 
-    return result.data[0]
+    return created
 
 
 @router.put("/{employee_id}/skills/{skill_id}", response_model=SkillResponse)
 def update_skill(employee_id: str, skill_id: str, data: SkillUpdate):
-    """Update a skill's proficiency, trend, etc."""
+    """Update a skill via skills_service."""
+    from app.services import skills_service
+
     sb = get_db()
-
-    existing = sb.table("skills").select("*").eq("id", skill_id).eq("employee_id", employee_id).execute()
-    if not existing.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Skill not found")
-
     update_data = data.model_dump(exclude_unset=True)
-    if not update_data:
-        return existing.data[0]
-
-    result = sb.table("skills").update(update_data).eq("id", skill_id).execute()
-    return result.data[0]
+    updated = skills_service.update_skill_by_id(
+        sb,
+        employee_id,
+        skill_id,
+        update_data,
+        source=str(update_data.get("source") or "manual"),
+        note="Updated from Skill DNA",
+    )
+    if not updated:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Skill not found")
+    return updated
 
 
 @router.delete("/{employee_id}/skills/{skill_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_skill(employee_id: str, skill_id: str):
-    """Remove a skill from an employee."""
+    """Remove a skill via skills_service."""
+    from app.services import skills_service
+
     sb = get_db()
-
-    existing = sb.table("skills").select("id").eq("id", skill_id).eq("employee_id", employee_id).execute()
-    if not existing.data:
+    deleted = skills_service.delete_skill_by_id(sb, employee_id, skill_id)
+    if not deleted:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Skill not found")
-
-    sb.table("skills").delete().eq("id", skill_id).execute()
 
 
 # ─── Projects ───────────────────────────────────────────────
@@ -380,7 +388,22 @@ def update_project(employee_id: str, project_id: str, project_data: dict, sb: Cl
 
     if update_data:
         result = sb.table("projects").update(update_data).eq("id", project_id).execute()
-        return result.data[0]
+        updated_proj = result.data[0]
+        if str(update_data.get("status") or "").lower() in ("completed", "done"):
+            try:
+                from app.services import events
+
+                events.publish(
+                    sb,
+                    "project.completed",
+                    employee_id,
+                    {"source_id": project_id, "title": updated_proj.get("name") or "Project", "module": "projects"},
+                    actor_id=employee_id,
+                    idempotency_key=f"project:{project_id}",
+                )
+            except Exception:
+                pass
+        return updated_proj
 
     return existing.data[0]
 
@@ -1138,27 +1161,23 @@ def create_peer_recommendation(employee_id: str, data: PeerRecommendationCreate)
 
     xp_awarded = 0
     try:
-        from app.services.gamification_engine import award_xp
+        from app.services import events
 
-        award_xp(
+        events.publish(
             sb,
-            employee_id,
-            25,
-            f"Gave a peer recommendation to {enriched.get('to_employee_name') or 'a colleague'}",
-            "recognition",
-            "👏",
-        )
-        award_xp(
-            sb,
+            "recognition.received",
             data.to_employee_id,
-            40,
-            f"Received a peer recommendation from {enriched.get('from_employee_name') or 'a colleague'}",
-            "recognition",
-            "🌟",
+            {
+                "source_id": rec_id,
+                "title": f"Peer recommendation from {enriched.get('from_employee_name') or 'a colleague'}",
+                "module": "peers",
+            },
+            actor_id=employee_id,
+            idempotency_key=f"recognition:{rec_id}",
         )
-        xp_awarded = 40
+        xp_awarded = 20
     except Exception as xp_err:
-        print(f"[peer_recommendations] XP award skipped: {xp_err}")
+        print(f"[peer_recommendations] XP event skipped: {xp_err}")
 
     enriched["xp_awarded"] = xp_awarded
     return enriched

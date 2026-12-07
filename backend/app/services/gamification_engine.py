@@ -71,6 +71,18 @@ def ensure_profile(sb: Client, employee_id: str) -> dict:
 
 # ─── Core XP award ────────────────────────────────────────────
 
+def _ensure_sqlite_idempotency_col(sb: Client) -> None:
+    if getattr(sb.db, "dialect", None) != "sqlite":
+        return
+    try:
+        cols = sb.db.execute("PRAGMA table_info(xp_transactions)") or []
+        names = {c.get("name") for c in cols}
+        if "idempotency_key" not in names:
+            sb.db.execute("ALTER TABLE xp_transactions ADD COLUMN idempotency_key TEXT")
+    except Exception:
+        pass
+
+
 def award_xp(
     sb: Client,
     employee_id: str,
@@ -80,9 +92,11 @@ def award_xp(
     emoji: str = "⚡",
     _skip_achievement_check: bool = False,
     _skip_rank_recalc: bool = False,
+    idempotency_key: str | None = None,
 ) -> dict:
     """
     Single source of truth for awarding XP.
+    - Deduplicates on (employee_id, idempotency_key) when provided
     - Writes xp_transactions ledger entry
     - Recalculates level, next_level_xp, title
     - Updates streak
@@ -90,15 +104,41 @@ def award_xp(
     - Checks achievement unlocks
     Returns updated profile dict.
     """
+    _ensure_sqlite_idempotency_col(sb)
+    if idempotency_key:
+        try:
+            existing = (
+                sb.table("xp_transactions")
+                .select("id")
+                .eq("employee_id", employee_id)
+                .eq("idempotency_key", idempotency_key)
+                .limit(1)
+                .execute()
+                .data
+                or []
+            )
+            if existing:
+                return ensure_profile(sb, employee_id)
+        except Exception:
+            pass
+
     # 1. Write ledger entry
-    sb.table("xp_transactions").insert({
+    tx_row: dict = {
         "id": str(uuid.uuid4()),
         "employee_id": employee_id,
         "amount": amount,
         "reason": reason,
         "category": category,
         "emoji": emoji,
-    }).execute()
+    }
+    if idempotency_key:
+        tx_row["idempotency_key"] = idempotency_key
+    try:
+        sb.table("xp_transactions").insert(tx_row).execute()
+    except Exception:
+        # Fallback if column doesn't exist yet in an un-migrated DB
+        tx_row.pop("idempotency_key", None)
+        sb.table("xp_transactions").insert(tx_row).execute()
 
     # 2. Fetch current profile (auto-create so new employees can earn XP)
     profile = ensure_profile(sb, employee_id)

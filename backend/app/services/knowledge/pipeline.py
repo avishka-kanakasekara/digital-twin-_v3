@@ -362,6 +362,19 @@ def _complete(sb, source_id: str, reconciliation: ReconciliationSummary, filenam
 
         if employee_id:
             _refresh_employee_ai_confidence(sb, employee_id, confidence_pct)
+            try:
+                from app.services import events
+
+                events.publish(
+                    sb,
+                    "document.processed",
+                    employee_id,
+                    {"source_id": source_id, "title": filename, "module": "knowledge"},
+                    actor_id=employee_id,
+                    idempotency_key=f"document:{source_id}",
+                )
+            except Exception:
+                pass
     except Exception as exc:
         logger.error(f"[Pipeline] Failed to mark complete: {exc}")
 

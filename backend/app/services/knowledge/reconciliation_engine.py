@@ -411,32 +411,27 @@ def _reconcile_certification(extracted_cert, existing_certs, source_reliability)
 # ── Apply Helpers ─────────────────────────────────────────────
 
 def _apply_skill_proposal(proposal: ChangeProposal, employee_id: str, sb) -> bool:
-    import uuid
+    from app.services import skills_service
     try:
-        if proposal.operation == ChangeOperation.ADD:
-            new_val = proposal.new_value or {}
-            # Avoid duplicates
-            existing = sb.table("skills").select("id").eq("employee_id", employee_id).eq("name", new_val.get("name")).execute()
-            if existing.data:
-                return True  # Already exists
-
-            sb.table("skills").insert({
-                "id": str(uuid.uuid4()),
-                "employee_id": employee_id,
-                **new_val,
-            }).execute()
-            return True
-
-        elif proposal.operation == ChangeOperation.UPDATE:
-            new_val = proposal.new_value or {}
-            entity_name = proposal.entity_key
-            result = sb.table("skills").select("id").eq("employee_id", employee_id).eq("name", entity_name).execute()
-            if result.data:
-                sb.table("skills").update(new_val).eq("id", result.data[0]["id"]).execute()
-                return True
+        new_val = proposal.new_value or {}
+        skill_name = new_val.get("name") or proposal.entity_key
+        if not skill_name:
+            return False
+        skills_service.upsert_skill(
+            sb,
+            employee_id,
+            skill_name,
+            category=new_val.get("category") or "Technical",
+            proficiency=new_val.get("proficiency") or 5,
+            source="document",
+            evidence_id=getattr(proposal, "source_id", None) or new_val.get("source_id"),
+            verified=False,
+            confidence=int(round((proposal.confidence or 0.7) * 100)) if proposal.confidence and proposal.confidence <= 1 else new_val.get("ai_confidence"),
+            note=f"Extracted from knowledge document ({proposal.operation})",
+        )
+        return True
     except Exception:
-        pass
-    return False
+        return False
 
 
 def _apply_project_proposal(proposal: ChangeProposal, employee_id: str, sb) -> bool:

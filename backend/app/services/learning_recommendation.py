@@ -956,6 +956,19 @@ def transition_item(db: Client, item_id: str, new_status: str, actor_employee_id
     _audit(db, plan["employee_id"], "item_" + new_status.lower().replace(" ", "_"), item_id)
     if new_status == "Completed":
         _maybe_complete_plan(db, plan["id"])
+        try:
+            from app.services import events
+
+            events.publish(
+                db,
+                "plan_item.completed",
+                plan["employee_id"],
+                {"source_id": item_id, "title": item.get("course_id") or "Course", "module": "learning"},
+                actor_id=plan["employee_id"],
+                idempotency_key=f"plan_item:{item_id}",
+            )
+        except Exception:
+            pass
     return get_plan(db, plan["id"])
 
 
@@ -1063,16 +1076,19 @@ def sync_assessment(db: Client, assessment_id: str, force_fail: bool = False) ->
         before_rows = db.table("skills").select("*").eq("employee_id", row["employee_id"]).execute().data or []
         match = next((skill for skill in before_rows if str(skill.get("name") or "").casefold() == row["skill_name"].casefold()), None)
         stored = scale_to_storage(int(row["intended_proficiency"]), (match or {}).get("proficiency") or _scale_hint(before_rows))
-        if match:
-            db.table("skills").update({"proficiency": stored, "verified": True}).eq("id", match["id"]).execute()
-        else:
-            db.table("skills").insert({
-                "id": str(uuid.uuid4()),
-                "employee_id": row["employee_id"],
-                "name": row["skill_name"],
-                "proficiency": stored,
-                "verified": True,
-            }).execute()
+        from app.services import skills_service, events
+
+        skills_service.upsert_skill(
+            db,
+            row["employee_id"],
+            row["skill_name"],
+            proficiency=skills_service.normalize_proficiency(stored),
+            source="assessment",
+            evidence_id=assessment_id,
+            actor_id=row["employee_id"],
+            verified=True,
+            note=f"Passed assessment {assessment_id} ({row['assessment_score_pct']}%)",
+        )
         db.table("lr_assessments").update({
             "sfa_sync_status": "Synced",
             "proficiency_after": int(row["intended_proficiency"]),
@@ -1095,6 +1111,19 @@ def sync_assessment(db: Client, assessment_id: str, force_fail: bool = False) ->
         if plan:
             _feedback_source_gap(db, row["employee_id"], row["skill_name"], after_level, plan["source_gap_reference"])
             _audit(db, row["employee_id"], "gap_closed", plan["source_gap_reference"])
+    try:
+        from app.services import events
+
+        events.publish(
+            db,
+            "assessment.passed",
+            row["employee_id"],
+            {"source_id": assessment_id, "title": row["skill_name"], "skill_name": row["skill_name"], "module": "learning"},
+            actor_id=row["employee_id"],
+            idempotency_key=f"assessment:{assessment_id}",
+        )
+    except Exception:
+        pass
     return get_assessment(db, assessment_id)
 
 

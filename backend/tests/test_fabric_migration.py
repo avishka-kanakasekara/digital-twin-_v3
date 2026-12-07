@@ -64,7 +64,7 @@ def test_employee_skill_project_task_roundtrip(client):
         headers=headers,
     )
     assert updated.status_code == 200
-    assert updated.json()["proficiency"] == 90
+    assert updated.json()["proficiency"] == 9  # normalized to 1-10 scale
 
     project = client.post(
         f"/api/employees/{employee_id}/projects",

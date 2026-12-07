@@ -20,6 +20,7 @@ from app.services.authorization import assert_employee_access, settings_enforce
 # Import all routers
 from app.routers import (
     auth,
+    twin,
     employees,
     gamification,
     learning,
@@ -139,6 +140,7 @@ app.add_middleware(
 
 # Register routers
 app.include_router(auth.router)
+app.include_router(twin.router)
 app.include_router(employees.router)
 app.include_router(gamification.router)
 app.include_router(learning.router)

@@ -221,6 +221,19 @@ def create_goal(db: Client, employee_id: str, target_role: str, target_months: i
         "baseline_json": "{}",
         "updated_at": now.isoformat(),
     }).execute()
+    try:
+        from app.services import events
+
+        events.publish(
+            db,
+            "career.goal_set",
+            employee_id,
+            {"source_id": goal_id, "title": f"Target role set: {role}", "module": "career"},
+            actor_id=employee_id,
+            idempotency_key=f"goal:{goal_id}",
+        )
+    except Exception:
+        pass
 
 
 def update_settings(db: Client, employee_id: str, hours_per_week: int | None, target_months: int | None) -> None:
@@ -966,6 +979,39 @@ def record_evidence(db: Client, employee_id: str, step_id: str, description: str
             award_career_xp(db, employee_id, int(step.get("xp_reward") or 50), f"Career plan milestone: {step['title']}", "roadmap_step", step_id)
         except Exception as exc:
             print(f"[career_plan] XP not awarded: {exc}")
+        try:
+            from app.services import events, skills_service
+
+            gap_id = step.get("related_skill_gap_id")
+            if gap_id:
+                gaps = db.table("skill_gaps").select("skill").eq("id", gap_id).limit(1).execute().data or []
+                if gaps and gaps[0].get("skill"):
+                    existing_sk = [
+                        s for s in skills_service.list_skills(db, employee_id)
+                        if s["name"].lower() == str(gaps[0]["skill"]).lower()
+                    ]
+                    if existing_sk:
+                        skills_service.upsert_skill(
+                            db,
+                            employee_id,
+                            gaps[0]["skill"],
+                            proficiency=existing_sk[0]["proficiency"],
+                            source="milestone_evidence",
+                            evidence_id=evidence_id,
+                            actor_id=employee_id,
+                            verified=True,
+                            note=f"Milestone evidence: {step['title']}",
+                        )
+            events.publish(
+                db,
+                "milestone.completed",
+                employee_id,
+                {"source_id": step_id, "title": step.get("title") or "Milestone", "module": "career"},
+                actor_id=employee_id,
+                idempotency_key=f"milestone:{step_id}",
+            )
+        except Exception:
+            pass
 
 
 def reopen_step(db: Client, employee_id: str, step_id: str) -> None:
