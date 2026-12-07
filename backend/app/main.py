@@ -23,7 +23,6 @@ from app.routers import (
     twin,
     employees,
     gamification,
-    learning,
     learning_recommendation,
     career_coach_plan,
     organization,
@@ -142,7 +141,6 @@ app.include_router(auth.router)
 app.include_router(twin.router)
 app.include_router(employees.router)
 app.include_router(gamification.router)
-app.include_router(learning.router)
 app.include_router(learning_recommendation.router)
 app.include_router(career_coach_plan.router)
 app.include_router(organization.router)
@@ -182,13 +180,15 @@ async def health_database():
 _EMPLOYEE_PATHS = (
     re.compile(r"^/api/employees/(?P<id>[^/]+)"),
     re.compile(r"^/api/gamification/(?P<id>[^/]+)"),
-    re.compile(r"^/api/learning/(?P<id>[^/]+)"),
+    re.compile(r"^/api/learning/recommendation/(?P<id>[^/]+)"),
     re.compile(r"^/api/career/(?P<id>[^/]+)"),
     re.compile(r"^/api/career-coach/(?P<id>[^/]+)"),
     re.compile(r"^/api/succession/employee/(?P<id>[^/]+)"),
 )
 _NOT_EMPLOYEE_IDS = {
     "leaderboard", "rewards", "admin", "courses", "stall-flags", "roadmap", "roles",
+    "recommendation", "plans", "items", "assessments", "compliance", "gap-closure",
+    "employer", "manager", "skill-names", "feed", "assistant",
 }
 
 

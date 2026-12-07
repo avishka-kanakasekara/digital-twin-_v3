@@ -1,4 +1,4 @@
-import { fetchAPI, buildQueryString } from './client';
+import { fetchAPI } from './client';
 
 // ==================== LEARNING ====================
 
@@ -110,78 +110,6 @@ export interface Certification {
   color: string;
   created_at: string;
 }
-
-export const learningAPI = {
-  getProfile: (employeeId: string) =>
-    fetchAPI<LearnerProfile>(`/api/learning/${employeeId}/profile`),
-
-  getPaths: (employeeId: string) =>
-    fetchAPI<LearningPath[]>(`/api/learning/${employeeId}/paths`),
-
-  updatePathProgress: (employeeId: string, pathId: string, progress: number) =>
-    fetchAPI<{ status: string; progress: number }>(`/api/learning/${employeeId}/paths/${pathId}/progress`, {
-      method: 'POST',
-      body: JSON.stringify({ progress }),
-    }),
-
-  getSkillGaps: (employeeId: string) =>
-    fetchAPI<SkillGapsResponse>(`/api/learning/${employeeId}/skill-gaps`),
-
-  getCertifications: (employeeId: string) =>
-    fetchAPI<Certification[]>(`/api/learning/${employeeId}/certifications`),
-
-  addCertification: (employeeId: string, data: Omit<Certification, 'id' | 'employee_id' | 'created_at'>) =>
-    fetchAPI<Certification>(`/api/learning/${employeeId}/certifications`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-
-  getFeed: (employeeId: string) =>
-    fetchAPI<LearningFeedItem[]>(`/api/learning/${employeeId}/feed`),
-
-  refreshFeed: (employeeId: string) =>
-    fetchAPI<LearningFeedItem[]>(`/api/learning/${employeeId}/feed/refresh`, {
-      method: 'POST',
-      timeoutMs: 60000,
-    }),
-
-  getCourses: (params?: { search?: string; level?: string; employee_id?: string; ai_recommended?: boolean }) =>
-    fetchAPI<Course[]>(`/api/learning/courses${buildQueryString(params)}`),
-
-  enrollCourse: (employeeId: string, courseId: string) =>
-    fetchAPI<{ status: string; course_id: string }>(`/api/learning/${employeeId}/courses/${courseId}/enroll`, {
-      method: 'POST',
-    }),
-
-  updateCourseProgress: (employeeId: string, courseId: string, progress: number) =>
-    fetchAPI<{ status: string; progress: number; completed: boolean }>(`/api/learning/${employeeId}/courses/${courseId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ progress }),
-    }),
-
-  getSchedule: (employeeId: string) =>
-    fetchAPI<any>(`/api/learning/${employeeId}/schedule`),
-
-  getHours: (employeeId: string) =>
-    fetchAPI<any>(`/api/learning/${employeeId}/hours`),
-
-  generatePaths: (employeeId: string, goal?: string) =>
-    fetchAPI<LearningPath[]>(`/api/learning/${employeeId}/paths/generate`, {
-      method: 'POST',
-      body: JSON.stringify(goal ? { goal } : {}),
-      timeoutMs: 90000,
-    }),
-
-  sendChatMessage: (employeeId: string, message: string) =>
-    fetchAPI<LearningChatMessage>(`/api/learning/${employeeId}/ai/chat`, {
-      method: 'POST',
-      body: JSON.stringify({ message }),
-      timeoutMs: 60000,
-    }),
-
-  getChatHistory: (employeeId: string) =>
-    fetchAPI<LearningChatMessage[]>(`/api/learning/${employeeId}/ai/chat/history`),
-};
 
 export interface LearningSkillGap {
   skill: string;
