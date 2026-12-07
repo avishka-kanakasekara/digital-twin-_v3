@@ -50,8 +50,16 @@ export const gamificationKeys = {
   all: ['gamification'] as const,
   profile: (employeeId: string) => ['gamification', employeeId, 'profile'] as const,
   missions: (employeeId: string) => ['gamification', employeeId, 'missions'] as const,
+  generatedMissions: (employeeId: string) => ['gamification', employeeId, 'missions-generated'] as const,
   achievements: (employeeId: string) => ['gamification', employeeId, 'achievements'] as const,
+  challenges: (employeeId: string) => ['gamification', employeeId, 'challenges'] as const,
+  ledger: (employeeId: string) => ['gamification', employeeId, 'ledger'] as const,
   streak: (employeeId: string) => ['gamification', employeeId, 'streak'] as const,
-  leaderboard: (employeeId: string) => ['gamification', employeeId, 'leaderboard'] as const,
+  leaderboard: (employeeId: string, scope = 'company', period = 'all_time') =>
+    ['gamification', employeeId, 'leaderboard', scope, period] as const,
+  rewards: (employeeId: string) => ['gamification', employeeId, 'rewards'] as const,
+  privacy: (employeeId: string) => ['gamification', employeeId, 'privacy'] as const,
+  reviews: () => ['gamification', 'reviews'] as const,
+  admin: () => ['gamification', 'admin'] as const,
 };
 
