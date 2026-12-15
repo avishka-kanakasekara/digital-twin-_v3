@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Sparkles, CheckCircle2, Globe, Send, Plus, Trash2, Share2, RefreshCw,
+  CheckCircle2, Globe, Send, Plus, Trash2, Share2, RefreshCw,
   Layers, ChevronRight, ArrowLeft, Check, UserCheck, Briefcase,
-  X, ShieldCheck, ListChecks, Cpu, HeartHandshake
+  X, ShieldCheck, ListChecks, Cpu, HeartHandshake, Search, Building2, ChevronDown
 } from 'lucide-react';
 import { saveNotification } from '../../lib/roleNotificationsStore';
 import api from '../../lib/api';
@@ -593,19 +593,59 @@ export const RoleArchitectStudio: React.FC<RoleArchitectStudioProps> = ({ onRole
     beh: behaviouralSkills.filter((b) => b.accepted).length,
   }), [requirements, technicalSkills, behaviouralSkills]);
 
+  const [roleSearch, setRoleSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'All' | 'Published' | 'Approved' | 'Draft'>('All');
+  const [deptFilter, setDeptFilter] = useState<string>('All Departments');
+
+  const roleDepartments = useMemo(() => {
+    const names = new Set<string>();
+    roles.forEach((r) => {
+      if (r.department) names.add(r.department);
+    });
+    return Array.from(names).sort();
+  }, [roles]);
+
+  const filteredRoles = useMemo(() => {
+    const q = roleSearch.trim().toLowerCase();
+    return roles.filter((r) => {
+      if (statusFilter !== 'All' && r.status !== statusFilter) return false;
+      if (deptFilter !== 'All Departments' && r.department !== deptFilter) return false;
+      if (!q) return true;
+      const skillMatch = r.technicalSkills.some((s) => s.name.toLowerCase().includes(q));
+      return (
+        r.title.toLowerCase().includes(q) ||
+        r.id.toLowerCase().includes(q) ||
+        r.department.toLowerCase().includes(q) ||
+        r.levelCode.toLowerCase().includes(q) ||
+        skillMatch
+      );
+    });
+  }, [roles, roleSearch, statusFilter, deptFilter]);
+
+  const roleStats = useMemo(() => {
+    const total = roles.length;
+    const published = roles.filter((r) => r.status === 'Published').length;
+    const benchmarked = roles.filter((r) => r.aiResearched).length;
+    const totalSkills = roles.reduce(
+      (sum, r) => sum + r.technicalSkills.filter((s) => s.accepted).length,
+      0
+    );
+    return { total, published, benchmarked, totalSkills };
+  }, [roles]);
+
   const statusBadgeClass = (st: FutureRoleItem['status']) => {
-    if (st === 'Approved') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    if (st === 'Published') return 'bg-sky-50 text-sky-700 border-sky-200';
-    return 'bg-amber-50 text-amber-700 border-amber-200';
+    if (st === 'Published') return 'bg-emerald-50 text-emerald-700 border-emerald-200/80';
+    if (st === 'Approved') return 'bg-blue-50 text-blue-700 border-blue-200/80';
+    return 'bg-amber-50 text-amber-700 border-amber-200/80';
   };
 
   return (
-    <div className="flex flex-col gap-5 text-left w-full pb-12">
+    <div className="flex flex-col gap-4 text-left w-full pb-12">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 animate-fade-in">
-          <div className="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 border border-slate-700 text-xs font-semibold">
-            <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
+        <div className="fixed bottom-6 right-6 z-50 animate-fade-in">
+          <div className="bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2.5 border border-slate-700 text-xs font-semibold">
+            <CheckCircle2 size={15} className="text-emerald-400 shrink-0" />
             <span>{toastMessage}</span>
           </div>
         </div>
@@ -613,121 +653,233 @@ export const RoleArchitectStudio: React.FC<RoleArchitectStudioProps> = ({ onRole
 
       {/* ================= UNIFIED ROLE ARCHITECT SECTION ================= */}
       {activeRoleId === null ? (
-        <section className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
-          {/* Unified Top Toolbar inside the single section */}
-          <div className="px-5 py-3 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              {rolesLoading ? 'Syncing roles from backend...' : `${roles.length} Future Roles Synced`}
-            </span>
+        <div className="flex flex-col gap-4 w-full">
+          {/* Standard Top Search, Status & Create Control Bar */}
+          <section className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
+            <div className="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex items-center gap-1 p-1 bg-slate-100/80 rounded-xl border border-slate-200/80">
+                {(['All', 'Published', 'Approved', 'Draft'] as const).map((st) => {
+                  const count =
+                    st === 'All'
+                      ? roles.length
+                      : roles.filter((r) => r.status === st).length;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setStatusFilter(st)}
+                      className={`h-8 px-3 rounded-lg text-xs transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+                        statusFilter === st
+                          ? 'bg-white text-blue-700 font-bold shadow-2xs border border-slate-200/80'
+                          : 'text-slate-600 font-semibold hover:text-slate-900 hover:bg-white/60'
+                      }`}
+                    >
+                      <span>{st === 'All' ? 'All Roles' : st}</span>
+                      <span
+                        className={`text-[10px] px-1.5 rounded-full font-bold ${
+                          statusFilter === st
+                            ? 'bg-blue-100 text-blue-700'
+                            : 'bg-slate-200/70 text-slate-600'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={openCreateRole}
-                className="h-9 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3.5 rounded-xl shadow-xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-              >
-                <Plus size={14} strokeWidth={2.5} />
-                <span>Create role</span>
-              </button>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
+                  {rolesLoading ? 'Syncing roles…' : 'Define · Benchmark · Publish'}
+                </span>
+                <button
+                  type="button"
+                  onClick={openCreateRole}
+                  className="h-9 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3.5 rounded-xl shadow-xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                >
+                  <Plus size={14} strokeWidth={2.5} />
+                  <span>Create Role</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="px-5 py-3 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="relative flex-1 min-w-0">
+                <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  value={roleSearch}
+                  onChange={(e) => setRoleSearch(e.target.value)}
+                  placeholder="Search future roles, role codes, departments, or skills..."
+                  className="w-full pl-10 pr-4 h-9 bg-white hover:border-slate-300 border border-slate-200/90 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-blue-400 transition-all shadow-2xs placeholder:text-slate-400"
+                />
+              </div>
+
+              <div className="relative inline-flex items-center shrink-0">
+                <Building2 size={13} className="text-slate-400 pointer-events-none absolute left-3" />
+                <select
+                  aria-label="Filter roles by department"
+                  value={deptFilter}
+                  onChange={(e) => setDeptFilter(e.target.value)}
+                  className="h-9 pl-8.5 pr-8 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-700 shadow-2xs focus:outline-none focus:border-blue-300 cursor-pointer appearance-none transition-colors"
+                >
+                  <option value="All Departments">All Departments ({roleDepartments.length})</option>
+                  {roleDepartments.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={13} className="text-slate-400 pointer-events-none absolute right-2.5" />
+              </div>
+            </div>
+          </section>
+
+          {/* Standardized 4-Column Executive KPI Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 w-full">
+            <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block">Future Roles</span>
+                <h3 className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums mt-1">{roleStats.total}</h3>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                <Layers size={18} />
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block">Published Live</span>
+                <h3 className="text-2xl font-bold text-emerald-700 tracking-tight tabular-nums mt-1">{roleStats.published}</h3>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+                <Globe size={18} />
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block">AI Benchmarked</span>
+                <h3 className="text-2xl font-bold text-blue-700 tracking-tight tabular-nums mt-1">{roleStats.benchmarked}</h3>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                <ShieldCheck size={18} />
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block">Mapped Skills</span>
+                <h3 className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums mt-1">{roleStats.totalSkills}</h3>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+                <Cpu size={18} />
+              </div>
             </div>
           </div>
 
-          {/* Future roles body */}
-          <div className="p-6">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">Future roles</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Click a role to open it, or create a new one.
-                </p>
-              </div>
-
-              {/* Standard 6-Step Workflow Indicator */}
-              <div className="inline-flex flex-wrap items-center gap-1.5 bg-slate-50/90 border border-slate-200/80 rounded-xl px-3 py-1.5">
-                {[
-                  { n: 1, label: 'Define Role' },
-                  { n: 2, label: 'Benchmark' },
-                  { n: 3, label: 'Approve' },
-                  { n: 4, label: 'Publish' },
-                  { n: 5, label: 'Best-Fit' },
-                  { n: 6, label: 'Notify' },
-                ].map((step, idx, arr) => (
-                  <React.Fragment key={step.n}>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-                      <span className="w-4 h-4 rounded-full bg-slate-200/80 text-slate-700 text-[10px] font-bold inline-flex items-center justify-center">
-                        {step.n}
-                      </span>
-                      {step.label}
-                    </span>
-                    {idx < arr.length - 1 && (
-                      <ChevronRight size={12} className="text-slate-300 shrink-0" />
-                    )}
-                  </React.Fragment>
-                ))}
-              </div>
+          {/* Clean 3-Column Future Role Cards Grid */}
+          {filteredRoles.length === 0 ? (
+            <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center shadow-2xs">
+              <p className="text-sm font-semibold text-slate-700">
+                {rolesLoading ? 'Loading architected roles…' : 'No roles match the current filter.'}
+              </p>
+              {!rolesLoading && (
+                <button
+                  type="button"
+                  onClick={openCreateRole}
+                  className="mt-3 h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus size={14} /> Create First Role
+                </button>
+              )}
             </div>
-
-            {/* Compact 4-Column Future Roles Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mt-4">
-              {/* Dashed Create Role Card */}
-              <button
-                type="button"
-                onClick={openCreateRole}
-                className="border border-dashed border-sky-300 hover:border-blue-500 bg-sky-50/25 hover:bg-sky-50/60 rounded-xl p-3.5 flex flex-col items-center justify-center text-center min-h-[106px] cursor-pointer transition-all group"
-              >
-                <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-105 transition-transform">
-                  <Plus size={16} strokeWidth={2.4} />
-                </div>
-                <span className="text-xs font-bold text-blue-600 mt-1.5">Create role</span>
-                <span className="text-[10.5px] text-slate-500 mt-0.5">Define · benchmark · publish</span>
-              </button>
-
-              {/* Future Role Cards */}
-              {roles.map((role) => {
-                const reqCount = role.requirements.filter((r) => r.accepted).length;
-                const techCount = role.technicalSkills.filter((s) => s.accepted).length;
-                const behCount = role.behaviouralSkills.filter((b) => b.accepted).length;
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
+              {filteredRoles.map((role) => {
+                const acceptedReqs = role.requirements.filter((r) => r.accepted);
+                const acceptedTech = role.technicalSkills.filter((s) => s.accepted);
+                const visibleSkills = acceptedTech.slice(0, 3);
+                const extraCount = Math.max(0, acceptedTech.length - 3);
 
                 return (
                   <button
                     key={role.id}
                     type="button"
                     onClick={() => openExistingRole(role)}
-                    className="bg-white border border-slate-200/90 hover:border-blue-300 hover:shadow-sm hover:-translate-y-0.5 rounded-xl p-3.5 flex flex-col justify-between min-h-[106px] transition-all cursor-pointer text-left group"
+                    className="bg-white border border-slate-200/90 hover:border-blue-300 hover:shadow-md rounded-2xl p-5 flex flex-col justify-between gap-4 transition-all cursor-pointer text-left group shadow-2xs"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide truncate">
-                          {role.id}
-                        </span>
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border shrink-0 ${statusBadgeClass(role.status)}`}>
+                    <div className="space-y-3 min-w-0">
+                      {/* Header Row */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                            <Briefcase size={16} />
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-slate-900 leading-snug truncate group-hover:text-blue-700 transition-colors">
+                              {role.title}
+                            </h3>
+                            <p className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">
+                              {role.id} · {role.department || 'Enterprise'} · {role.levelCode}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold border shrink-0 ${statusBadgeClass(role.status)}`}>
                           {role.status}
                         </span>
                       </div>
-                      <h3 className="text-[13px] font-bold text-slate-900 mt-1 leading-snug truncate group-hover:text-blue-700 transition-colors">
-                        {role.title}
-                      </h3>
-                      <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200/80">
-                          {role.levelCode}
-                        </span>
-                        {role.aiResearched && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-50 text-slate-600 border border-slate-200/80">
-                            Benchmarked
+
+                      {/* Concise Role Description */}
+                      <p className="text-xs text-slate-500 leading-relaxed line-clamp-2 min-h-[34px]">
+                        {role.description || 'Role architecture blueprint with mapped competencies and readiness benchmarks.'}
+                      </p>
+
+                      {/* Technical Skill Chips */}
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {visibleSkills.map((sk) => (
+                          <span
+                            key={sk.id}
+                            className="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200/80 text-[11px] font-medium text-slate-700 truncate max-w-[160px]"
+                          >
+                            {sk.name}
                           </span>
+                        ))}
+                        {extraCount > 0 && (
+                          <span className="px-2 py-0.5 rounded-md bg-blue-50/70 border border-blue-200/60 text-[11px] font-semibold text-blue-700">
+                            +{extraCount} more
+                          </span>
+                        )}
+                        {visibleSkills.length === 0 && (
+                          <span className="text-[11px] text-slate-400 italic">No skills mapped yet</span>
                         )}
                       </div>
                     </div>
 
-                    <p className="text-[10.5px] text-slate-500 mt-2.5 pt-2 border-t border-slate-100 truncate">
-                      {reqCount} req · {techCount} tech · {behCount} beh
-                    </p>
+                    {/* Clean Footer */}
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 w-full">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {role.aiResearched && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                            <CheckCircle2 size={10} /> Benchmarked
+                          </span>
+                        )}
+                        <span className="text-[11px] font-medium text-slate-400 truncate">
+                          {acceptedReqs.length} req · {acceptedTech.length} skills
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 group-hover:translate-x-0.5 transition-transform shrink-0">
+                        Open Studio <ChevronRight size={13} />
+                      </span>
+                    </div>
                   </button>
                 );
               })}
             </div>
-          </div>
-        </section>
+          )}
+        </div>
       ) : (
         /* ================= VIEW 2: ROLE WORKSPACE (6-STEP FLOW) ================= */
         <section className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
@@ -752,7 +904,7 @@ export const RoleArchitectStudio: React.FC<RoleArchitectStudioProps> = ({ onRole
                     {status}
                   </span>
                   {aiResearched && (
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200/80">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200/80">
                       AI-researched
                     </span>
                   )}
@@ -906,8 +1058,8 @@ export const RoleArchitectStudio: React.FC<RoleArchitectStudioProps> = ({ onRole
                     </>
                   ) : (
                     <>
-                      <Sparkles size={14} />
-                      <span>AI Research & Suggest</span>
+                      <Search size={14} />
+                      <span>AI Research &amp; Suggest</span>
                     </>
                   )}
                 </button>
@@ -1184,7 +1336,7 @@ export const RoleArchitectStudio: React.FC<RoleArchitectStudioProps> = ({ onRole
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                   <div className="flex items-center gap-2">
-                    <UserCheck size={16} className="text-violet-600" />
+                    <UserCheck size={16} className="text-blue-600" />
                     <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                       5 Best-fit Candidates & 6 Notify via Career Coach
                     </h3>
@@ -1192,7 +1344,7 @@ export const RoleArchitectStudio: React.FC<RoleArchitectStudioProps> = ({ onRole
                   <button
                     type="button"
                     onClick={handleNotifyAllMatches}
-                    className="bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Send size={12} />
                     <span>Notify All Top Matches</span>

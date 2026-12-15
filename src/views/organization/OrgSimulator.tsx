@@ -322,7 +322,7 @@ export const OrgSimulator: React.FC = () => {
   }, [simResult]);
 
   return (
-    <div className="flex flex-col gap-5 w-full pb-14 text-slate-800">
+    <div className="flex flex-col gap-4 w-full pb-12 text-slate-800">
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold animate-fade-in border border-slate-700">
           <CheckCircle size={15} className="text-emerald-400" />
@@ -426,47 +426,48 @@ export const OrgSimulator: React.FC = () => {
         </div>
       </section>
 
-      {/* COMPACT UNIFIED EXECUTIVE KPI STRIP */}
-      <section className="w-full bg-white border border-slate-200/90 rounded-2xl shadow-2xs grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 xl:divide-x divide-slate-100 overflow-hidden">
-        <div className="px-4 py-3 flex items-center justify-between gap-3">
+      {/* UNIFIED EXECUTIVE KPI STRIP */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 w-full">
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 block truncate">
               Projected Headcount
             </span>
-            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-              <span className="text-base font-bold text-slate-900 tabular-nums leading-none">
-                {simResult ? simulatedHC : '—'} <span className="text-[11px] font-medium text-slate-400">FTEs</span>
-              </span>
+            <div className="flex items-baseline gap-2 mt-1 flex-wrap">
+              <h3 className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums leading-none">
+                {simResult ? simulatedHC : '—'}
+              </h3>
+              <span className="text-xs font-medium text-slate-400">FTEs</span>
               {simResult && (
-                <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold tabular-nums ${
+                <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums border ${
                   hcDelta < 0
-                    ? 'bg-amber-50 text-amber-800 border border-amber-200/70'
-                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200/70'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
                 }`}>
                   {hcDelta >= 0 ? `+${hcDelta}` : hcDelta} ({hcDeltaPct}%)
                 </span>
               )}
             </div>
           </div>
-          <div className="w-7 h-7 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-500 flex items-center justify-center shrink-0">
-            <Users size={14} />
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+            <Users size={18} />
           </div>
         </div>
 
-        <div className="px-4 py-3 flex items-center justify-between gap-3">
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 block truncate">
               Projected Annual OpEx
             </span>
-            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-              <span className="text-base font-bold text-slate-900 tabular-nums leading-none">
+            <div className="flex items-baseline gap-2 mt-1 flex-wrap">
+              <h3 className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums leading-none">
                 {simResult ? `LKR ${simulatedCostM}M` : '—'}
-              </span>
+              </h3>
               {simResult && (
-                <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold inline-flex items-center gap-0.5 tabular-nums ${
+                <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold inline-flex items-center gap-0.5 tabular-nums border ${
                   savingsPct <= 0
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
-                    : 'bg-slate-100 text-slate-700 border border-slate-200'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+                    : 'bg-slate-100 text-slate-700 border-slate-200'
                 }`}>
                   <ArrowDownRight size={10} />
                   <span>{savingsPct > 0 ? `+${savingsPct}%` : `${savingsPct}%`}</span>
@@ -474,41 +475,41 @@ export const OrgSimulator: React.FC = () => {
               )}
             </div>
           </div>
-          <div className="w-7 h-7 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-500 flex items-center justify-center shrink-0">
-            <DollarSign size={14} />
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+            <DollarSign size={18} />
           </div>
         </div>
 
-        <div className="px-4 py-3 flex items-center justify-between gap-3">
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 block truncate">
               Restructuring Cap
             </span>
-            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-              <span className="text-base font-bold text-slate-900 tabular-nums leading-none">
+            <div className="flex items-baseline gap-2 mt-1 flex-wrap">
+              <h3 className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums leading-none">
                 {simResult ? `LKR ${transitionCostM}M` : '—'}
-              </span>
-              <span className="text-[10px] font-medium text-slate-400">
+              </h3>
+              <span className="text-[11px] font-medium text-slate-400">
                 {simResult?.simulation_summary.opex_guardrail_status || 'Transition'}
               </span>
             </div>
           </div>
-          <div className="w-7 h-7 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-500 flex items-center justify-center shrink-0">
-            <Coins size={14} />
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+            <Coins size={18} />
           </div>
         </div>
 
-        <div className="px-4 py-3 flex items-center justify-between gap-3">
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 block truncate">
               Payback Duration
             </span>
-            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-              <span className="text-base font-bold text-slate-900 tabular-nums leading-none">
+            <div className="flex items-baseline gap-2 mt-1 flex-wrap">
+              <h3 className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums leading-none">
                 {paybackMonths !== null ? `${paybackMonths} mo` : 'N/A'}
-              </span>
+              </h3>
               {simResult && (
-                <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border inline-flex items-center gap-1 ${
+                <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold border inline-flex items-center gap-1 ${
                   simResult.simulation_summary.feasibility === 'Feasible'
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
                     : 'bg-amber-50 text-amber-800 border-amber-200/70'
@@ -523,11 +524,11 @@ export const OrgSimulator: React.FC = () => {
               )}
             </div>
           </div>
-          <div className="w-7 h-7 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-500 flex items-center justify-center shrink-0">
-            <Clock size={14} />
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+            <Clock size={18} />
           </div>
         </div>
-      </section>
+      </div>
 
       {/* CORE 2-COLUMN SIMULATION WORKBENCH */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 w-full items-stretch">

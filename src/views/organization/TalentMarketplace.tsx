@@ -2,7 +2,6 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Search,
-  Sparkles,
   Plus,
   X,
   ChevronRight,
@@ -295,7 +294,7 @@ export const TalentMarketplace: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-4 w-full pb-14 text-slate-800">
+    <div className="flex flex-col gap-4 w-full pb-12 text-slate-800">
       {/* Toast Notification */}
       {toastMessage && typeof document !== 'undefined' && createPortal(
         <div className="fixed bottom-6 right-6 z-[9999] flex items-center gap-2.5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold animate-in slide-in-from-bottom-2 border border-slate-700">
@@ -470,11 +469,11 @@ export const TalentMarketplace: React.FC = () => {
                     {/* Metadata Badges Row */}
                     <div className="flex items-center gap-1.5 flex-wrap text-[10.5px]">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold border border-slate-200/70">
-                        {opp.opportunity_type === 'Role' ? <Briefcase size={10} className="text-slate-500" /> : opp.opportunity_type === 'Gig' ? <Sparkles size={10} className="text-amber-500" /> : <Target size={10} className="text-indigo-500" />}
+                        {opp.opportunity_type === 'Role' ? <Briefcase size={10} className="text-slate-500" /> : opp.opportunity_type === 'Gig' ? <Target size={10} className="text-amber-500" /> : <Target size={10} className="text-blue-600" />}
                         <span>{typeBadgeLabel}</span>
                       </span>
 
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-semibold border border-purple-200/80">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold border border-blue-200/80">
                         <span>{priority}</span>
                       </span>
 

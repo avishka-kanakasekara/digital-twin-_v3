@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   Send,
   RefreshCw,
-  Sparkles,
   ChevronRight,
   ArrowLeft,
   Check,
@@ -13,6 +12,9 @@ import {
   X,
   AlertTriangle,
   Loader2,
+  Layers,
+  Award,
+  Activity,
 } from 'lucide-react';
 import { useSettings } from '../../context/SettingsContext';
 import { saveNotification } from '../../lib/roleNotificationsStore';
@@ -28,7 +30,7 @@ type SkillPriority = 'mandatory' | 'important' | 'optional';
 
 const PRIORITY_STYLE: Record<SkillPriority, string> = {
   mandatory: 'bg-rose-50 text-rose-700 border-rose-200',
-  important: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  important: 'bg-blue-50 text-blue-700 border-blue-200',
   optional: 'bg-slate-50 text-slate-600 border-slate-200',
 };
 
@@ -73,7 +75,6 @@ export const TeamAssemblyStudio: React.FC = () => {
     }, 3500);
   };
 
-  // Load live backend catalogue and latest run (if exists)
   useEffect(() => {
     let active = true;
     const loadInitial = async () => {
@@ -112,7 +113,7 @@ export const TeamAssemblyStudio: React.FC = () => {
               setSelectedOptionId(runData.options[0].id);
             }
           } catch {
-            // Latest run lookup is optional; user can synthesize a fresh run
+            // Optional latest run lookup
           }
         }
       } catch (err) {
@@ -128,7 +129,6 @@ export const TeamAssemblyStudio: React.FC = () => {
     };
   }, []);
 
-  // Hydrate Admin Settings defaults dynamically when loaded
   useEffect(() => {
     if (!projectType && projectTypes.length > 0) {
       setProjectType(projectTypes[0]);
@@ -147,12 +147,9 @@ export const TeamAssemblyStudio: React.FC = () => {
     }
   }, [selectedRoles.length, adminRoles]);
 
-  // Merged live skill pool (Admin Settings + DB catalogue)
   const mergedSkills = useMemo(() => {
     const counts = new Map<string, number>();
-    (catalogue?.skills || []).forEach((s) => {
-      counts.set(s.name, s.employees);
-    });
+    (catalogue?.skills || []).forEach((s) => counts.set(s.name, s.employees));
     adminSkills.forEach((name) => {
       if (!counts.has(name)) counts.set(name, 0);
     });
@@ -288,7 +285,6 @@ export const TeamAssemblyStudio: React.FC = () => {
       const assembled = await teamBuilderAPI.assemble(selectedOption.id, acceptSmaller);
       setAssembledOptionIds((prev) => (prev.includes(assembled.id) ? prev : [...prev, assembled.id]));
 
-      // Sync updated option back into run state
       setOptimizationRun((prev) =>
         prev
           ? {
@@ -298,7 +294,6 @@ export const TeamAssemblyStudio: React.FC = () => {
           : prev
       );
 
-      // Dispatch role notifications for every selected member
       for (const member of assembled.members) {
         if (!invitedMemberIds.includes(member.employee_id)) {
           await saveNotification({
@@ -347,10 +342,21 @@ export const TeamAssemblyStudio: React.FC = () => {
       : null;
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Stepper Toolbar */}
-      <div className="flex items-center justify-end">
-        <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200/80 shadow-xs">
+    <div className="flex flex-col gap-4 text-left w-full pb-12">
+      {/* Live Executive Toast */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold border border-slate-700 animate-fade-in">
+          <CheckCircle2 size={15} className="text-emerald-400 shrink-0" />
+          <span>{toastMessage}</span>
+          <button type="button" onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-white ml-1 cursor-pointer">
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
+      {/* Unified Team Assembly Control Bar */}
+      <section className="bg-white border border-slate-200/90 rounded-2xl px-5 py-3 shadow-2xs flex flex-wrap items-center justify-between gap-3 w-full">
+        <div className="inline-flex items-center gap-1 p-1 bg-slate-100/80 rounded-xl border border-slate-200/80">
           {[
             { step: 1 as const, label: '1. Scope & Skills' },
             { step: 2 as const, label: '2. Optimal Roster' },
@@ -363,91 +369,123 @@ export const TeamAssemblyStudio: React.FC = () => {
                 if (item.step === 1 || optimizationRun) setCurrentStep(item.step);
               }}
               disabled={item.step > 1 && !optimizationRun}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${
+              className={`h-8 px-3 rounded-lg text-xs transition-all whitespace-nowrap ${
                 currentStep === item.step
-                  ? 'bg-indigo-50 text-indigo-700 shadow-xs border border-indigo-100'
+                  ? 'bg-white text-blue-700 font-bold shadow-2xs border border-slate-200/80'
                   : item.step > 1 && !optimizationRun
-                  ? 'text-slate-300 cursor-not-allowed'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'text-slate-300 font-semibold cursor-not-allowed'
+                  : 'text-slate-600 font-semibold hover:text-slate-900 hover:bg-white/60 cursor-pointer'
               }`}
             >
               {item.label}
             </button>
           ))}
         </div>
-      </div>
 
-      {/* Live Toast */}
-      {toastMessage && (
-        <div className="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-lg flex items-center justify-between text-xs font-medium">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{toastMessage}</span>
-          </div>
-          <button type="button" onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-white">
-            <X className="w-4 h-4" />
+        <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+          {loadingCatalogue ? (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
+              <Loader2 size={13} className="animate-spin" /> Syncing workforce catalog…
+            </span>
+          ) : (
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              {catalogue ? `${catalogue.workforce.active} Staff · ${mergedSkills.length} Skills` : 'Live Pool Ready'}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleSynthesizeTeam}
+            disabled={isSynthesizing}
+            className="h-9 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {isSynthesizing ? (
+              <>
+                <RefreshCw size={13} className="animate-spin" />
+                <span>Synthesizing…</span>
+              </>
+            ) : (
+              <>
+                <Users size={13} />
+                <span>Synthesize Team</span>
+              </>
+            )}
           </button>
         </div>
-      )}
+      </section>
 
       {loadError && (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-2xl flex items-center gap-2.5 text-sm">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
+        <div className="bg-rose-50 border border-rose-200/90 text-rose-800 px-4 py-3 rounded-2xl flex items-center gap-2.5 text-xs font-medium">
+          <AlertTriangle size={15} className="shrink-0" />
           <span>{loadError}</span>
         </div>
       )}
 
-      {/* Workforce Catalogue Status Bar */}
+      {/* Standardized 4-Column KPI Strip */}
       {catalogue && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-3">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Active Talent Pool</div>
-            <div className="text-lg font-bold text-slate-900 mt-0.5">{catalogue.workforce.active} Staff</div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 w-full">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+            <div>
+              <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block">Active Talent Pool</span>
+              <h3 className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums mt-1">{catalogue.workforce.active}</h3>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+              <Users size={18} />
+            </div>
           </div>
-          <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-3">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">With Capacity Data</div>
-            <div className="text-lg font-bold text-emerald-700 mt-0.5">{catalogue.workforce.with_capacity} Staff</div>
+
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+            <div>
+              <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block">With Capacity Data</span>
+              <h3 className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums mt-1">{catalogue.workforce.with_capacity}</h3>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+              <Activity size={18} />
+            </div>
           </div>
-          <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-3">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Verified Skills</div>
-            <div className="text-lg font-bold text-indigo-700 mt-0.5">{mergedSkills.length} Skills</div>
+
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+            <div>
+              <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block">Verified Skills</span>
+              <h3 className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums mt-1">{mergedSkills.length}</h3>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+              <Award size={18} />
+            </div>
           </div>
-          <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-3">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Tracked Projects</div>
-            <div className="text-lg font-bold text-slate-900 mt-0.5">{catalogue.projects.length} Active</div>
+
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+            <div>
+              <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block">Tracked Projects</span>
+              <h3 className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums mt-1">{catalogue.projects.length}</h3>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+              <Layers size={18} />
+            </div>
           </div>
         </div>
       )}
 
       {/* STEP 1: Scope, Roles & Required Capabilities */}
       {currentStep === 1 && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left: Project Configuration */}
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-900">1. Initiative Scope & Parameters</h2>
-              {loadingCatalogue && (
-                <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Syncing catalog...
-                </span>
-              )}
-            </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5 space-y-4">
+            <h2 className="text-sm font-bold text-slate-900">1. Initiative Scope & Parameters</h2>
 
             {catalogue && catalogue.projects.length > 0 && (
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 mb-2">
                   Quick-Load Tracked Initiatives
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {catalogue.projects.slice(0, 6).map((proj) => (
                     <button
                       key={proj.id}
                       type="button"
                       onClick={() => setProjectName(proj.name)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                         projectName === proj.name
-                          ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                          ? 'bg-blue-50 text-blue-700 border-blue-200'
+                          : 'bg-slate-50/80 text-slate-600 border-slate-200/90 hover:bg-slate-100'
                       }`}
                     >
                       {proj.name}
@@ -457,7 +495,7 @@ export const TeamAssemblyStudio: React.FC = () => {
               </div>
             )}
 
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Project / Squad Name</label>
                 <input
@@ -465,17 +503,17 @@ export const TeamAssemblyStudio: React.FC = () => {
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
                   placeholder="Enter initiative or project name..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+                  className="w-full h-9 px-3.5 rounded-xl border border-slate-200/90 bg-slate-50/50 focus:bg-white text-xs font-medium text-slate-900 focus:outline-none focus:border-blue-300"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">Project Type</label>
                   <select
                     value={projectType}
                     onChange={(e) => setProjectType(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+                    className="w-full h-9 px-3 rounded-xl border border-slate-200/90 text-xs font-semibold text-slate-700 bg-slate-50/70 focus:outline-none focus:border-blue-300"
                   >
                     {projectTypes.length === 0 && <option value="">Manage Project Types in Admin Settings</option>}
                     {projectTypes.map((pt) => (
@@ -491,7 +529,7 @@ export const TeamAssemblyStudio: React.FC = () => {
                   <select
                     value={deliveryWindow}
                     onChange={(e) => setDeliveryWindow(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+                    className="w-full h-9 px-3 rounded-xl border border-slate-200/90 text-xs font-semibold text-slate-700 bg-slate-50/70 focus:outline-none focus:border-blue-300"
                   >
                     {horizons.length === 0 && <option value="">Manage Horizons in Admin Settings</option>}
                     {horizons.map((h) => (
@@ -503,7 +541,7 @@ export const TeamAssemblyStudio: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Target Headcount ({headcount} Members)
@@ -515,9 +553,9 @@ export const TeamAssemblyStudio: React.FC = () => {
                     step={1}
                     value={headcount}
                     onChange={(e) => setHeadcount(Number(e.target.value))}
-                    className="w-full accent-indigo-600"
+                    className="w-full accent-blue-600 cursor-pointer"
                   />
-                  <div className="flex justify-between text-[11px] text-slate-400 mt-0.5">
+                  <div className="flex justify-between text-[10.5px] font-medium text-slate-400 mt-0.5">
                     <span>2</span>
                     <span>6</span>
                     <span>10</span>
@@ -535,9 +573,9 @@ export const TeamAssemblyStudio: React.FC = () => {
                     step={10}
                     value={allocationPct}
                     onChange={(e) => setAllocationPct(Number(e.target.value))}
-                    className="w-full accent-indigo-600"
+                    className="w-full accent-blue-600 cursor-pointer"
                   />
-                  <div className="flex justify-between text-[11px] text-slate-400 mt-0.5">
+                  <div className="flex justify-between text-[10.5px] font-medium text-slate-400 mt-0.5">
                     <span>10%</span>
                     <span>50%</span>
                     <span>100%</span>
@@ -552,7 +590,7 @@ export const TeamAssemblyStudio: React.FC = () => {
                   value={teamObjective}
                   onChange={(e) => setTeamObjective(e.target.value)}
                   placeholder="Describe what this team needs to build or deliver..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+                  className="w-full p-3 rounded-xl border border-slate-200/90 bg-slate-50/50 focus:bg-white text-xs text-slate-900 focus:outline-none focus:border-blue-300"
                 />
               </div>
 
@@ -563,53 +601,50 @@ export const TeamAssemblyStudio: React.FC = () => {
                   value={strategicContext}
                   onChange={(e) => setStrategicContext(e.target.value)}
                   placeholder="Alignment pillar, deadline notes, or operational priority..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+                  className="w-full h-9 px-3.5 rounded-xl border border-slate-200/90 bg-slate-50/50 focus:bg-white text-xs text-slate-900 focus:outline-none focus:border-blue-300"
                 />
               </div>
             </div>
           </div>
 
-          {/* Right: Dynamic Skills & Roles Requirements */}
-          <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 flex flex-col justify-between space-y-5">
-            <div className="space-y-5">
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5 flex flex-col justify-between gap-4">
+            <div className="space-y-4">
               <div>
-                <h2 className="text-base font-bold text-slate-900">2. Required Capabilities & Roles</h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Click any added skill to cycle priority (`mandatory` → `important` → `optional`).
+                <h2 className="text-sm font-bold text-slate-900">2. Required Capabilities & Roles</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Click any added skill chip to cycle priority (`mandatory` → `important` → `optional`).
                 </p>
               </div>
 
-              {/* Selected Skills */}
-              <div className="flex flex-wrap gap-2 min-h-[44px] p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <div className="flex flex-wrap gap-1.5 min-h-[44px] p-3 rounded-xl bg-slate-50/80 border border-slate-200/80">
                 {skillRequirements.length === 0 ? (
                   <span className="text-xs text-slate-400">No skills selected yet. Add skills below.</span>
                 ) : (
                   skillRequirements.map((req) => (
                     <div
                       key={req.name}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-semibold ${PRIORITY_STYLE[req.priority]}`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${PRIORITY_STYLE[req.priority]}`}
                     >
                       <button
                         type="button"
                         onClick={() => handleCyclePriority(req.name)}
                         title="Click to cycle priority"
-                        className="hover:underline"
+                        className="hover:underline cursor-pointer"
                       >
                         {req.name} · {req.priority}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRemoveSkill(req.name)}
-                        className="opacity-70 hover:opacity-100"
+                        className="opacity-70 hover:opacity-100 cursor-pointer"
                       >
-                        <X className="w-3 h-3" />
+                        <X size={12} />
                       </button>
                     </div>
                   ))
                 )}
               </div>
 
-              {/* Skill Picker */}
               <div className="space-y-2">
                 <div className="flex gap-2">
                   <input
@@ -617,12 +652,12 @@ export const TeamAssemblyStudio: React.FC = () => {
                     value={skillSearch}
                     onChange={(e) => setSkillSearch(e.target.value)}
                     placeholder="Filter or add skill..."
-                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="flex-1 h-9 px-3 rounded-xl border border-slate-200/90 bg-slate-50/50 focus:bg-white text-xs focus:outline-none focus:border-blue-300"
                   />
                   <select
                     value={selectedSkillPriority}
                     onChange={(e) => setSelectedSkillPriority(e.target.value as SkillPriority)}
-                    className="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white font-medium text-slate-700"
+                    className="h-9 px-2.5 rounded-xl border border-slate-200/90 text-xs bg-slate-50/70 font-semibold text-slate-700"
                   >
                     <option value="mandatory">Mandatory</option>
                     <option value="important">Important</option>
@@ -632,9 +667,9 @@ export const TeamAssemblyStudio: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleAddSkill(skillSearch)}
-                      className="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
+                      className="h-9 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus size={14} />
                     </button>
                   )}
                 </div>
@@ -645,7 +680,7 @@ export const TeamAssemblyStudio: React.FC = () => {
                       key={s.name}
                       type="button"
                       onClick={() => handleAddSkill(s.name)}
-                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-700 transition-colors"
+                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-200/90 text-[11px] font-medium text-slate-700 hover:border-blue-300 hover:text-blue-700 transition-colors cursor-pointer"
                     >
                       + {s.name} {s.employees > 0 ? `(${s.employees})` : ''}
                     </button>
@@ -653,40 +688,37 @@ export const TeamAssemblyStudio: React.FC = () => {
                 </div>
               </div>
 
-              {/* Target Roles */}
-              <div className="pt-2 border-t border-slate-100 space-y-2">
+              <div className="pt-3 border-t border-slate-100 space-y-2">
                 <label className="block text-xs font-semibold text-slate-700">Target Squad Roles</label>
                 <div className="flex flex-wrap gap-1.5">
                   {selectedRoles.map((r) => (
                     <span
                       key={r}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-violet-50 text-violet-700 border border-violet-200 text-xs font-medium"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/80 text-[11px] font-semibold"
                     >
                       {r}
-                      <button type="button" onClick={() => handleRemoveRole(r)} className="hover:text-violet-900">
-                        <X className="w-3 h-3" />
+                      <button type="button" onClick={() => handleRemoveRole(r)} className="hover:text-blue-900 cursor-pointer">
+                        <X size={12} />
                       </button>
                     </span>
                   ))}
                 </div>
-                <div className="flex gap-2">
-                  <select
-                    value={roleToAdd}
-                    onChange={(e) => {
-                      if (e.target.value) handleAddRole(e.target.value);
-                    }}
-                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-700"
-                  >
-                    <option value="">+ Add role from Admin Settings...</option>
-                    {adminRoles
-                      .filter((r) => !selectedRoles.includes(r.title))
-                      .map((r) => (
-                        <option key={r.id} value={r.title}>
-                          {r.title}
-                        </option>
-                      ))}
-                  </select>
-                </div>
+                <select
+                  value={roleToAdd}
+                  onChange={(e) => {
+                    if (e.target.value) handleAddRole(e.target.value);
+                  }}
+                  className="w-full h-9 px-3 rounded-xl border border-slate-200/90 text-xs font-semibold bg-slate-50/70 text-slate-700"
+                >
+                  <option value="">+ Add role from Admin Settings...</option>
+                  {adminRoles
+                    .filter((r) => !selectedRoles.includes(r.title))
+                    .map((r) => (
+                      <option key={r.id} value={r.title}>
+                        {r.title}
+                      </option>
+                    ))}
+                </select>
               </div>
             </div>
 
@@ -694,16 +726,16 @@ export const TeamAssemblyStudio: React.FC = () => {
               type="button"
               onClick={handleSynthesizeTeam}
               disabled={isSynthesizing}
-              className="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
+              className="w-full h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
             >
               {isSynthesizing ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin" /> Running Optimization Engine...
+                  <RefreshCw size={14} className="animate-spin" /> Running Optimization Engine…
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4" /> Synthesize Optimal Team
-                  <ChevronRight className="w-4 h-4" />
+                  <Users size={14} /> Synthesize Optimal Team
+                  <ChevronRight size={14} />
                 </>
               )}
             </button>
@@ -713,26 +745,26 @@ export const TeamAssemblyStudio: React.FC = () => {
 
       {/* STEP 2: Optimization Results & Roster Inspection */}
       {currentStep === 2 && optimizationRun && (
-        <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-4">
+          <div className="bg-white border border-slate-200/90 rounded-2xl px-5 py-3 shadow-2xs flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setCurrentStep(1)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl bg-slate-50 border border-slate-200/90 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Adjust Scope & Skills
+              <ArrowLeft size={13} /> Adjust Scope
             </button>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {optimizationRun.options.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => setSelectedOptionId(opt.id)}
-                  className={`px-4 py-2 rounded-xl text-xs font-semibold border transition-all ${
+                  className={`h-8 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                     selectedOption?.id === opt.id
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-200/90 hover:border-blue-300'
                   }`}
                 >
                   {opt.name} ({opt.metrics?.recommendation_score != null ? `${Math.round(opt.metrics.recommendation_score)}%` : '—'})
@@ -744,62 +776,81 @@ export const TeamAssemblyStudio: React.FC = () => {
               type="button"
               onClick={() => setCurrentStep(3)}
               disabled={!selectedOption}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50"
+              className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
             >
-              Review & Assemble <ChevronRight className="w-3.5 h-3.5" />
+              Review & Assemble <ChevronRight size={13} />
             </button>
           </div>
 
           {!selectedOption ? (
-            <div className="bg-white rounded-3xl border border-slate-200/80 p-10 text-center text-sm text-slate-500">
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-10 text-center text-xs text-slate-500">
               No feasible team options returned for the current constraints. Try widening allocation or lowering mandatory skills.
             </div>
           ) : (
             <>
-              {/* ML + Coverage Metrics Row */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-4">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Recommendation Score</div>
-                  <div className="text-2xl font-bold text-indigo-700 mt-1">
-                    {recommendationPct != null ? `${recommendationPct}%` : '—'}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Recommendation Score</div>
+                    <div className="text-2xl font-bold text-blue-700 mt-1 tabular-nums">
+                      {recommendationPct != null ? `${recommendationPct}%` : '—'}
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5 capitalize">{selectedOption.feasibility.replace(/_/g, ' ')}</div>
                   </div>
-                  <div className="text-xs text-slate-500 mt-0.5 capitalize">{selectedOption.feasibility.replace(/_/g, ' ')}</div>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-4">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Mandatory Coverage</div>
-                  <div className="text-2xl font-bold text-emerald-700 mt-1">
-                    {mandatoryPct != null ? `${mandatoryPct}%` : '—'}
-                  </div>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    {selectedOption.actual_headcount ?? selectedOption.members.length} of{' '}
-                    {selectedOption.requested_headcount ?? headcount} seats filled
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                    <Layers size={18} />
                   </div>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-4">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">ML Team Success Prediction</div>
-                  <div className="text-2xl font-bold text-slate-900 mt-1">
-                    {successProbPct != null ? `${successProbPct}%` : selectedOption.prediction?.display_label || 'Pending'}
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Mandatory Coverage</div>
+                    <div className="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">
+                      {mandatoryPct != null ? `${mandatoryPct}%` : '—'}
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      {selectedOption.actual_headcount ?? selectedOption.members.length} of{' '}
+                      {selectedOption.requested_headcount ?? headcount} seats filled
+                    </div>
                   </div>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    {selectedOption.prediction?.display_label || 'LogisticRegression predictor'}
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+                    <ShieldCheck size={18} />
                   </div>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-4">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Skill-Fit ML Score</div>
-                  <div className="text-2xl font-bold text-violet-700 mt-1">
-                    {selectedOption.skill_model?.score != null ? `${Math.round(selectedOption.skill_model.score)}%` : '—'}
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">ML Team Success</div>
+                    <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+                      {successProbPct != null ? `${successProbPct}%` : selectedOption.prediction?.display_label || 'Pending'}
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      {selectedOption.prediction?.display_label || 'LogisticRegression predictor'}
+                    </div>
                   </div>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    {capacityPct != null ? `Capacity Fit: ${capacityPct}%` : selectedOption.skill_model?.label || ''}
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                    <Activity size={18} />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Skill-Fit ML Score</div>
+                    <div className="text-2xl font-bold text-blue-700 mt-1 tabular-nums">
+                      {selectedOption.skill_model?.score != null ? `${Math.round(selectedOption.skill_model.score)}%` : '—'}
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      {capacityPct != null ? `Capacity Fit: ${capacityPct}%` : selectedOption.skill_model?.label || ''}
+                    </div>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+                    <Award size={18} />
                   </div>
                 </div>
               </div>
 
               {(selectedOption.warnings.length > 0 || selectedOption.uncovered.length > 0) && (
-                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900 space-y-1">
+                <div className="bg-amber-50/80 border border-amber-200/90 rounded-2xl p-4 text-xs text-amber-900 space-y-1">
                   {selectedOption.uncovered.length > 0 && (
                     <div>
                       <strong>Uncovered Skills:</strong>{' '}
@@ -812,22 +863,21 @@ export const TeamAssemblyStudio: React.FC = () => {
                 </div>
               )}
 
-              {/* Selected Member Roster */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {selectedOption.members.map((member) => {
                   const isInvited = invitedMemberIds.includes(member.employee_id);
                   return (
                     <div
                       key={member.employee_id}
-                      className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 flex flex-col justify-between gap-4"
+                      className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5 flex flex-col justify-between gap-3.5"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <div className="flex items-center gap-2">
-                            <h3 className="text-base font-bold text-slate-900">
+                            <h3 className="text-sm font-bold text-slate-900">
                               {member.full_name || member.employee_id}
                             </h3>
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700">
+                            <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-blue-50 text-blue-700 border border-blue-200/70">
                               {Math.round(member.requirement_score)}% Match
                             </span>
                           </div>
@@ -836,7 +886,7 @@ export const TeamAssemblyStudio: React.FC = () => {
                           </div>
                         </div>
 
-                        <span className="px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-slate-100 text-slate-700 capitalize">
+                        <span className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-slate-100 text-slate-700 capitalize">
                           {member.capacity_status.replace(/_/g, ' ')}
                         </span>
                       </div>
@@ -847,15 +897,15 @@ export const TeamAssemblyStudio: React.FC = () => {
                         {member.matched.map((m) => (
                           <span
                             key={`${member.employee_id}-${m.skill}`}
-                            className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[11px] font-medium"
+                            className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[11px] font-semibold"
                           >
                             {m.skill} {m.proficiency != null ? `L${m.proficiency}` : ''}
                           </span>
                         ))}
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                        <span className="text-[11px] text-slate-400">ID: {member.employee_id}</span>
+                      <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
+                        <span className="text-[11px] font-medium text-slate-400">ID: {member.employee_id}</span>
                         <button
                           type="button"
                           onClick={() =>
@@ -868,19 +918,19 @@ export const TeamAssemblyStudio: React.FC = () => {
                             )
                           }
                           disabled={isInvited}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                          className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold transition-colors ${
                             isInvited
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
-                              : 'bg-slate-900 text-white hover:bg-slate-800'
+                              : 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
                           }`}
                         >
                           {isInvited ? (
                             <>
-                              <Check className="w-3.5 h-3.5" /> Invited
+                              <Check size={13} /> Invited
                             </>
                           ) : (
                             <>
-                              <Send className="w-3.5 h-3.5" /> Send Coach Invite
+                              <Send size={13} /> Send Coach Invite
                             </>
                           )}
                         </button>
@@ -896,32 +946,32 @@ export const TeamAssemblyStudio: React.FC = () => {
 
       {/* STEP 3: Executive Verification & Team Assembly */}
       {currentStep === 3 && selectedOption && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-6">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setCurrentStep(2)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl bg-slate-50 border border-slate-200/90 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Back to Roster
+              <ArrowLeft size={13} /> Back to Roster
             </button>
-            <div className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full">
-              <ShieldCheck className="w-4 h-4" /> Option: {selectedOption.name}
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-3 py-1.5 rounded-xl">
+              <ShieldCheck size={14} /> Option: {selectedOption.name}
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Overall Recommendation</div>
-              <div className="text-xl font-bold text-slate-900 mt-1">
+            <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80">
+              <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Overall Recommendation</div>
+              <div className="text-xl font-bold text-slate-900 mt-1 tabular-nums">
                 {recommendationPct != null ? `${recommendationPct}%` : '—'}
               </div>
               <div className="text-xs text-slate-500 mt-0.5">{selectedOption.rationale}</div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Headcount & Coverage</div>
-              <div className="text-xl font-bold text-slate-900 mt-1">
+            <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80">
+              <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Headcount & Coverage</div>
+              <div className="text-xl font-bold text-slate-900 mt-1 tabular-nums">
                 {selectedOption.members.length} / {selectedOption.requested_headcount ?? headcount} Members
               </div>
               <div className="text-xs text-slate-500 mt-0.5">
@@ -929,8 +979,8 @@ export const TeamAssemblyStudio: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Predicted Outcome</div>
+            <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80">
+              <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Predicted Outcome</div>
               <div className="text-xl font-bold text-slate-900 mt-1">
                 {selectedOption.prediction?.display_label || 'Pending Evaluation'}
               </div>
@@ -940,13 +990,13 @@ export const TeamAssemblyStudio: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-slate-100">
             <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
               <input
                 type="checkbox"
                 checked={acceptSmaller}
                 onChange={(e) => setAcceptSmaller(e.target.checked)}
-                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
               />
               Allow assembling team even if available roster is smaller than target headcount
             </label>
@@ -955,19 +1005,19 @@ export const TeamAssemblyStudio: React.FC = () => {
               type="button"
               onClick={handleAssembleAndInviteAll}
               disabled={isAssembling || assembledOptionIds.includes(selectedOption.id)}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-semibold shadow-sm"
+              className="h-10 inline-flex items-center justify-center gap-2 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold shadow-xs cursor-pointer"
             >
               {isAssembling ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Provisioning Team...
+                  <Loader2 size={14} className="animate-spin" /> Provisioning Team…
                 </>
               ) : assembledOptionIds.includes(selectedOption.id) ? (
                 <>
-                  <CheckCircle2 className="w-4 h-4" /> Team Assembled & Invites Sent
+                  <CheckCircle2 size={14} /> Team Assembled & Invites Sent
                 </>
               ) : (
                 <>
-                  <Users className="w-4 h-4" /> Assemble Team & Dispatch Invitations
+                  <Users size={14} /> Assemble Team & Dispatch Invitations
                 </>
               )}
             </button>

@@ -3,7 +3,7 @@ import { Modal } from '../../components/Modal';
 import {
   Users, Target, TrendingUp, TrendingDown, Activity, ExternalLink, HeartPulse,
   Layers, ShieldCheck, Clock, Building2, ChevronDown, AlertTriangle, RefreshCw,
-  DollarSign, Briefcase, ArrowRight, Sparkles
+  DollarSign, Briefcase, ArrowRight
 } from 'lucide-react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -497,12 +497,12 @@ export const Dashboard: React.FC = () => {
                 {initialKpiLoading ? '—' : kpi.productivity}
               </h3>
               <span className="text-xs font-medium text-slate-400">%</span>
-              <span className="ml-1 text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-200/70 px-1.5 py-0.5 rounded-md inline-flex items-center gap-0.5">
+              <span className="ml-1 text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/70 px-1.5 py-0.5 rounded-md inline-flex items-center gap-0.5">
                 <Activity size={10} /> {kpi.productivityLabel}
               </span>
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 border border-purple-100 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Target size={18} />
           </div>
         </button>
@@ -900,9 +900,6 @@ export const Dashboard: React.FC = () => {
             <div>
               <h3 className="text-sm font-bold text-slate-900">Executive Watchlist</h3>
               <p className="text-[11px] text-slate-500 mt-0.5">Live anomalies, succession &amp; critical roles</p>
-            </div>
-            <div className="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 border border-violet-100 flex items-center justify-center shrink-0">
-              <Sparkles size={15} />
             </div>
           </div>
 

@@ -26,14 +26,12 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Trash2,
   UserCheck,
   Users,
   X,
 } from 'lucide-react';
 
-import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { useEmployee } from '../../contexts/EmployeeContext';
 import {
@@ -404,7 +402,7 @@ const PlanPanel: React.FC<{
             </Chip>
             {plan.drafted_by && (
               <Chip tone={plan.drafted_by === 'Gemini' ? 'accent' : 'muted'}>
-                <Sparkles size={11} /> Drafted by {plan.drafted_by}
+                Drafted by {plan.drafted_by}
               </Chip>
             )}
           </div>
@@ -563,7 +561,7 @@ const RequirementsEditor: React.FC<{
             <RefreshCw size={14} /> Rebuild from incumbent Skill DNA
           </button>
           <button type="button" className="sx-btn sx-btn--ghost" disabled={busy} onClick={() => onDerive('market')}>
-            <Sparkles size={14} /> Research with Gemini
+            Research with Gemini
           </button>
           <button type="button" className="sx-btn sx-btn--soft" disabled={busy} onClick={() => setEditing(true)}>
             Edit
@@ -718,7 +716,7 @@ const RoleDetail: React.FC<{
                     disabled={busy}
                     onClick={() => run(() => successionAPI.generateSlate(role.id, 'business_critical'), 'Successor slate generated.')}
                   >
-                    <Sparkles size={15} /> Generate slate
+                    Generate slate
                   </button>
                 )}
                 <button type="button" className="sx-btn sx-btn--ghost" disabled={busy} onClick={() => onAsk('hr_request')}>
@@ -852,7 +850,7 @@ const RoleDetail: React.FC<{
               </p>
               {canEdit && (
                 <button type="button" className="sx-btn sx-btn--soft" disabled={busy} onClick={() => onAsk('plan')}>
-                  <Sparkles size={15} /> Generate knowledge transfer plan
+                  Generate knowledge transfer plan
                 </button>
               )}
             </div>
@@ -1416,78 +1414,73 @@ export const SuccessionKnowledgeTransfer: React.FC = () => {
 
   return (
     <div className="succession">
-      {/* Page Header Bar - Clean Single Horizontal Row like Strategy Role Architect */}
-      <div className="flex flex-col gap-1 w-full pt-1 mb-2">
-        
-        {/* Main Line: Title on Left, Standardized Action Toolbar on Right */}
-        <div className="flex flex-wrap items-center justify-between gap-3 w-full py-1">
-          
-          {/* Left: Title */}
-          <div className="flex items-center gap-2 shrink-0">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap">
-              Succession & Knowledge Transfer
-            </h1>
-          </div>
-
-          {/* Right: Action Toolbar with Standard Heights & Paddings */}
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
-            <div className="sx-seg" role="tablist" aria-label="View as">
-              {PERSONAS.map((p) => (
-                <button key={p.id} type="button" role="tab" aria-selected={persona === p.id} className={persona === p.id ? 'is-on' : ''} onClick={() => setPersona(p.id)}>
-                  <p.icon size={14} /> {p.label}
-                </button>
-              ))}
-            </div>
-            {persona === 'hr' && (
-              <Button onClick={openRoleForm} disabled={busy} className="h-9">
-                <Plus size={16} className="mr-1" /> Register a role
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Subtitle Description */}
-        <p className="text-xs text-slate-500 max-w-2xl mb-1">
-          Ranked successors for business-critical roles, an HR-approved pairing, and tracked handovers so critical knowledge stays protected.
-        </p>
-      </div>
-
-      {persona === 'manager' && (
-        <div className="sx-scope">
-          <span>Manager</span>
-          <select className="sx-select" value={managerId} onChange={(e) => setManagerId(e.target.value)}>
-            <option value="">Choose a manager…</option>
-            {managers.owners.length > 0 && (
-              <optgroup label="Role owners">
-                {managers.owners.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.full_name}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            <optgroup label="Everyone else">
-              {managers.rest.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.full_name}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        </div>
-      )}
-      {persona === 'employee' && (
-        <div className="sx-scope">
-          <span>Employee</span>
-          <select className="sx-select" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
-            {employees.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.full_name}
-              </option>
+      {/* Unified Standard Controls Card (matches Org Twin suite) */}
+      <section className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
+        <div className="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="sx-seg" role="tablist" aria-label="View as">
+            {PERSONAS.map((p) => (
+              <button key={p.id} type="button" role="tab" aria-selected={persona === p.id} className={persona === p.id ? 'is-on' : ''} onClick={() => setPersona(p.id)}>
+                <p.icon size={14} /> {p.label}
+              </button>
             ))}
-          </select>
+          </div>
+
+          {persona === 'hr' && (
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <button
+                type="button"
+                onClick={openRoleForm}
+                disabled={busy}
+                className="h-9 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-all cursor-pointer disabled:opacity-50"
+              >
+                <Plus size={14} />
+                <span>Register a role</span>
+              </button>
+            </div>
+          )}
         </div>
-      )}
+
+        {(persona === 'manager' || persona === 'employee') && (
+          <div className="px-5 py-2.5 bg-slate-50/70 flex flex-wrap items-center gap-3">
+            {persona === 'manager' && (
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs font-semibold text-slate-600">Manager</span>
+                <select className="sx-select" value={managerId} onChange={(e) => setManagerId(e.target.value)}>
+                  <option value="">Choose a manager…</option>
+                  {managers.owners.length > 0 && (
+                    <optgroup label="Role owners">
+                      {managers.owners.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.full_name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  <optgroup label="Everyone else">
+                    {managers.rest.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.full_name}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              </div>
+            )}
+            {persona === 'employee' && (
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs font-semibold text-slate-600">Employee</span>
+                <select className="sx-select" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
+                  {employees.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
 
       {error && (
         <div className="sx-alert">
@@ -1880,7 +1873,7 @@ export const SuccessionKnowledgeTransfer: React.FC = () => {
               Cancel
             </button>
             <button type="button" className="sx-btn" disabled={busy || !handover} onClick={submitPrompt}>
-              {busy ? <Loader2 size={15} className="sx-spin" /> : <Sparkles size={15} />} {busy ? 'Drafting…' : 'Generate plan'}
+              {busy && <Loader2 size={15} className="sx-spin" />} {busy ? 'Drafting…' : 'Generate plan'}
             </button>
           </div>
         </div>

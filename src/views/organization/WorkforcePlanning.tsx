@@ -266,23 +266,16 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
   });
 
   return (
-    <div className="flex flex-col gap-5 text-left w-full pb-12 relative">
+    <div className="flex flex-col gap-4 text-left w-full pb-12 relative">
 
       {/* Toast Alert Banner */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 animate-fade-in">
-          <div className="glass px-6 py-4 rounded-2xl shadow-xl flex items-center gap-3 bg-emerald-500/10 border border-emerald-500/30">
-            <div className="rounded-full bg-emerald-500 flex items-center justify-center text-white shrink-0 shadow-md w-8 h-8">
-              <CheckCircle2 size={16} />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-emerald-800">Action Confirmed</p>
-              <p className="text-xs text-slate-600 font-medium mt-0.5">{toastMessage}</p>
-            </div>
-            <button onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-md cursor-pointer ml-4">
-              <X size={14} />
-            </button>
-          </div>
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold animate-fade-in border border-slate-700">
+          <CheckCircle2 size={15} className="text-emerald-400 shrink-0" />
+          <span>{toastMessage}</span>
+          <button type="button" onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-white ml-1 cursor-pointer">
+            <X size={13} />
+          </button>
         </div>
       )}
 
@@ -412,98 +405,70 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
         {activeTab === 'analytics' && (
           <div className="flex flex-col gap-5">
 
-            {/* Dynamic Headcount Trajectory & Net Gap Equation Strip */}
-            <div className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs p-5">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
-                    <TrendingUp size={16} />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">Headcount Trajectory & Net Gap Pipeline</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">Baseline Staff − Attrition − Retirements + Growth Demand = Net Gap</p>
-                  </div>
+            {/* Unified Net Gap Executive KPI Strip */}
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-2">
+                  <TrendingUp size={15} className="text-blue-600" />
+                  <h3 className="text-sm font-bold text-slate-900">Headcount Trajectory &amp; Net Gap Pipeline</h3>
                 </div>
+                <span className="text-[11px] font-semibold text-slate-500 bg-white border border-slate-200/90 px-3 py-1 rounded-xl shadow-2xs tabular-nums">
+                  {netGapData
+                    ? `${netGapData.baseline_staff} Baseline − ${netGapData.attrition} Attrition − ${netGapData.retirements} Retirements + ${netGapData.growth_demand} Growth = ${netGapData.net_shortage} Net Shortage`
+                    : 'Baseline Staff − Attrition − Retirements + Growth Demand = Net Gap'}
+                </span>
               </div>
 
-              {/* Connected Math Equation Flow Strip */}
-              <div className="flex flex-wrap 2xl:flex-nowrap items-stretch justify-between gap-2.5 bg-slate-50/80 p-3 rounded-xl border border-slate-200/80">
-
-                {/* 1. Baseline Current Headcount */}
-                <div className="flex items-center gap-3 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/90 shadow-2xs flex-1 min-w-[140px]">
-                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shrink-0">
-                    <Users size={15} />
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 w-full">
+                <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block truncate">Baseline Staff</span>
+                    <h3 className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums mt-1">{netGapData?.baseline_staff ?? '—'}</h3>
                   </div>
-                  <div className="flex flex-col">
-                    <span className="text-base font-bold text-slate-900 leading-tight tabular-nums">{netGapData?.baseline_staff ?? '—'}</span>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Baseline Staff</span>
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                    <Users size={18} />
                   </div>
                 </div>
 
-                {/* Operator 1: - */}
-                <div className="w-7 h-7 self-center rounded-full bg-slate-200/80 text-slate-600 font-bold text-xs flex items-center justify-center shrink-0">
-                  -
-                </div>
-
-                {/* 2. Expected Attrition */}
-                <div className="flex items-center gap-3 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/90 shadow-2xs flex-1 min-w-[140px]">
-                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100 shrink-0">
-                    <UserMinus size={15} />
+                <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block truncate">Attrition</span>
+                    <h3 className="text-2xl font-bold text-amber-600 tracking-tight tabular-nums mt-1">{netGapData?.attrition ?? '—'}</h3>
                   </div>
-                  <div className="flex flex-col">
-                    <span className="text-base font-bold text-amber-600 leading-tight tabular-nums">{netGapData?.attrition ?? '—'}</span>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Attrition</span>
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+                    <UserMinus size={18} />
                   </div>
                 </div>
 
-                {/* Operator 2: - */}
-                <div className="w-7 h-7 self-center rounded-full bg-slate-200/80 text-slate-600 font-bold text-xs flex items-center justify-center shrink-0">
-                  -
-                </div>
-
-                {/* 3. Retirements (3-Year Exposure) */}
-                <div className="flex items-center gap-3 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/90 shadow-2xs flex-1 min-w-[140px]">
-                  <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-100 shrink-0">
-                    <Award size={15} />
+                <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block truncate">Retirements (3y)</span>
+                    <h3 className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums mt-1">{netGapData?.retirements ?? '—'}</h3>
                   </div>
-                  <div className="flex flex-col">
-                    <span className="text-base font-bold text-purple-700 leading-tight tabular-nums">{netGapData?.retirements ?? '—'}</span>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Retirements (3y)</span>
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                    <Award size={18} />
                   </div>
                 </div>
 
-                {/* Operator 3: + */}
-                <div className="w-7 h-7 self-center rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold text-xs flex items-center justify-center shrink-0">
-                  +
-                </div>
-
-                {/* 4. Planned Growth */}
-                <div className="flex items-center gap-3 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/90 shadow-2xs flex-1 min-w-[140px]">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shrink-0">
-                    <UserPlus size={15} />
+                <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block truncate">Growth Demand</span>
+                    <h3 className="text-2xl font-bold text-emerald-600 tracking-tight tabular-nums mt-1">{netGapData?.growth_demand ?? '—'}</h3>
                   </div>
-                  <div className="flex flex-col">
-                    <span className="text-base font-bold text-emerald-600 leading-tight tabular-nums">{netGapData?.growth_demand ?? '—'}</span>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Growth Demand</span>
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+                    <UserPlus size={18} />
                   </div>
                 </div>
 
-                {/* Equal Operator: = */}
-                <div className="w-7 h-7 self-center rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                  =
-                </div>
-
-                {/* 5. Net Shortage Output Highlight */}
-                <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-rose-50/80 border border-rose-200 flex-1 min-w-[155px]">
-                  <div className="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0">
-                    <ShieldAlert size={16} />
+                <div className="bg-white border border-rose-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-[10.5px] font-bold text-rose-500 uppercase tracking-wider block truncate">Net Shortage</span>
+                    <h3 className="text-2xl font-bold text-rose-700 tracking-tight tabular-nums mt-1">{netGapData?.net_shortage ?? '—'}</h3>
                   </div>
-                  <div className="flex flex-col">
-                    <span className="text-base font-bold text-rose-700 leading-tight tabular-nums">{netGapData?.net_shortage ?? '—'}</span>
-                    <span className="text-[10px] font-bold text-rose-600 uppercase tracking-wider">Net Shortage</span>
+                  <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center shrink-0">
+                    <ShieldAlert size={18} />
                   </div>
                 </div>
-
               </div>
             </div>
 
