@@ -1,0 +1,37 @@
+{
+  "model_name": "succession_readiness_gradient_boosting",
+  "selected_model": "gradient_boosting",
+  "version": "2.0.0",
+  "trained_at": "2026-12-15T12:44:10.742783+00:00",
+  "features": [
+    "skill_match_pct",
+    "tenure_years",
+    "leadership_score",
+    "performance_rating",
+    "certifications_count",
+    "kt_completion_pct",
+    "incumbent_risk_score"
+  ],
+  "validation_comparison": {
+    "random_forest": {
+      "val_mae": 2.5057,
+      "val_r2_readiness": 0.8917,
+      "val_r2_continuity_risk": 0.955
+    },
+    "extra_trees": {
+      "val_mae": 2.3487,
+      "val_r2_readiness": 0.9098,
+      "val_r2_continuity_risk": 0.9576
+    },
+    "gradient_boosting": {
+      "val_mae": 2.0133,
+      "val_r2_readiness": 0.9368,
+      "val_r2_continuity_risk": 0.967
+    }
+  },
+  "r2_readiness": 0.9418,
+  "r2_continuity_risk": 0.972,
+  "mae_readiness": 1.9555,
+  "mae_continuity_risk": 2.0946,
+  "samples": 2400
+}

@@ -69,6 +69,8 @@ export interface LoginRequest {
   password: string;
 }
 
+export type AccessRole = 'employee' | 'hr' | 'admin';
+
 export interface RegisterRequest {
   full_name: string;
   email: string;
@@ -76,6 +78,7 @@ export interface RegisterRequest {
   employee_code?: string;
   department?: string;
   role?: string;
+  access_role?: AccessRole;
 }
 
 export interface AuthResponse {
@@ -112,6 +115,7 @@ export interface Employee {
   email: string;
   department: string;
   role: string;
+  access_role?: string;
   team: string;
   manager_name?: string;
   location: string;
@@ -1630,7 +1634,19 @@ export const organizationAPI = {
     fetchAPI<OrganizationScenario[]>(`/api/organization/scenarios${buildQueryString(params)}`),
 
   getAnomalies: () =>
-    fetchAPI<any[]>('/api/organization/anomalies'),
+    fetchAPI<{ count: number; anomalies: any[]; telemetry?: any[]; model_used?: string; model_loaded?: boolean }>('/api/organization/anomalies'),
+
+  predictRole5B: (data: any) =>
+    fetchAPI<{ status: string; prediction: any; model_used: string }>('/api/organization/strategy/predict', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  matchMarketplaceCandidates: (data: any) =>
+    fetchAPI<{ status: string; model_used: string; matches: any[] }>('/api/organization/marketplace/match', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 
   // Innovation Hub Endpoints
   getIdeas: () => fetchAPI<InnovationIdea[]>('/api/organization/innovation/ideas'),
@@ -1678,6 +1694,17 @@ export const organizationAPI = {
       body: JSON.stringify(data),
     }),
 
+  updateFutureRole: (roleId: string, data: any) =>
+    fetchAPI<any>(`/api/organization/strategy/roles/${roleId}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  deleteFutureRole: (roleId: string) =>
+    fetchAPI<any>(`/api/organization/strategy/roles/${roleId}`, {
+      method: 'DELETE',
+    }),
+
   updateFutureRoleStatus: (roleId: string, status: string, approver?: string) =>
     fetchAPI<any>(`/api/organization/strategy/roles/${roleId}/status`, {
       method: 'PUT',
@@ -1709,6 +1736,36 @@ export const organizationAPI = {
 
   updateApplicationStatus: (id: string, status: string) =>
     fetchAPI<any>(`/api/organization/talent/applications/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+
+  // Marketplace & Notifications Endpoints
+  getMarketplaceOpportunities: (opportunityType?: string) =>
+    fetchAPI<any[]>(`/api/organization/marketplace/opportunities${buildQueryString({ opportunity_type: opportunityType })}`),
+
+  publishMarketplaceOpportunity: (data: any) =>
+    fetchAPI<any>('/api/organization/marketplace/opportunities', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  deleteMarketplaceOpportunity: (opportunityId: string) =>
+    fetchAPI<any>(`/api/organization/marketplace/opportunities/${opportunityId}`, {
+      method: 'DELETE',
+    }),
+
+  getRoleNotifications: (employeeId?: string) =>
+    fetchAPI<any[]>(`/api/organization/notifications${buildQueryString({ employee_id: employeeId })}`),
+
+  createRoleNotification: (data: any) =>
+    fetchAPI<any>('/api/organization/notifications', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateRoleNotificationStatus: (id: string, status: string) =>
+    fetchAPI<any>(`/api/organization/notifications/${id}`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
@@ -1977,6 +2034,23 @@ export const departmentsAPI = {
   get: (id: string) => fetchAPI<Department>(`/api/departments/${id}`),
 
   getSummary: () => fetchAPI<any>('/api/departments/summary'),
+
+  create: (payload: Omit<Department, 'id'>) =>
+    fetchAPI<Department>('/api/departments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  update: (id: string, payload: Partial<Omit<Department, 'id'>>) =>
+    fetchAPI<Department>(`/api/departments/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  delete: (id: string) =>
+    fetchAPI<void>(`/api/departments/${id}`, {
+      method: 'DELETE',
+    }),
 };
 
 
@@ -2090,8 +2164,8 @@ export const knowledgeAPI = {
 // ==================== WORKFORCE INTELLIGENCE (MODULE 2) ====================
 
 export const workforceAPI = {
-  getCapabilityGaps: () =>
-    fetchAPI<any>(`/api/workforce/capability-gaps`),
+  getCapabilityGaps: (department?: string) =>
+    fetchAPI<any>(`/api/workforce/capability-gaps${buildQueryString({ department: department && department !== 'All Departments' ? department : undefined })}`),
 
   getCriticalRolesAtRisk: () =>
     fetchAPI<any>(`/api/workforce/critical-roles-at-risk`),
@@ -2644,6 +2718,143 @@ export const scenarioAPI = {
 
   getComparison: () =>
     fetchAPI<any[]>('/api/scenarios/comparison/all'),
+
+  getOrgUnits: () =>
+    fetchAPI<Array<{
+      org_unit_id: string;
+      org_unit_name: string;
+      headcount_current: number;
+      run_cost_annual_lkr: number;
+      opex_ceiling_lkr: number;
+      head: string;
+    }>>('/api/scenarios/org-units'),
+
+  createScenario: (data: {
+    scenario_name: string;
+    scenario_type: string;
+    org_unit_id: string;
+    horizon_start_fy?: string;
+    horizon_end_fy?: string;
+    automation_share?: number;
+    reskilling_rate?: number;
+    attrition_rate?: number;
+    hiring_rate?: number;
+    ramp_profile?: string;
+  }) =>
+    fetchAPI<ScenarioRecord>('/api/scenarios', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  deleteScenario: (scenarioId: string) =>
+    fetchAPI<{ deleted: string }>(`/api/scenarios/${scenarioId}`, {
+      method: 'DELETE',
+    }),
+};
+
+export interface PlanningHorizonItem {
+  id: string;
+  label: string;
+  start_fy: string;
+  end_fy: string;
+  years: number;
+}
+
+export interface AdminRoleDefPayload {
+  id: string;
+  title: string;
+  dept: string;
+  req: string[];
+  color?: string;
+}
+
+export interface AdminIntegrationPayload {
+  id: string;
+  name: string;
+  type: string;
+  status: 'connected' | 'disconnected';
+  sync: string;
+  color?: string;
+}
+
+export interface AdminSettingsResponse {
+  skills: string[];
+  project_types: string[];
+  roles: AdminRoleDefPayload[];
+  integrations: AdminIntegrationPayload[];
+  planning_horizons: PlanningHorizonItem[];
+  updated_at?: string;
+}
+
+export const adminSettingsAPI = {
+  get: () => fetchAPI<AdminSettingsResponse>('/api/admin/settings'),
+
+  addSkill: (name: string, category = 'Technical', family = 'General') =>
+    fetchAPI<{ skills: string[]; added: string }>('/api/admin/settings/skills', {
+      method: 'POST',
+      body: JSON.stringify({ name, category, family }),
+    }),
+
+  deleteSkill: (name: string) =>
+    fetchAPI<{ skills: string[]; removed: string }>(`/api/admin/settings/skills?name=${encodeURIComponent(name)}`, {
+      method: 'DELETE',
+    }),
+
+  addProjectType: (name: string) =>
+    fetchAPI<{ project_types: string[]; added: string }>('/api/admin/settings/project-types', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+
+  deleteProjectType: (name: string) =>
+    fetchAPI<{ project_types: string[]; removed: string }>(`/api/admin/settings/project-types?name=${encodeURIComponent(name)}`, {
+      method: 'DELETE',
+    }),
+
+  createRole: (data: { title: string; dept: string; req: string[]; color?: string }) =>
+    fetchAPI<AdminRoleDefPayload>('/api/admin/settings/roles', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateRole: (roleId: string, data: { title?: string; dept?: string; req?: string[]; color?: string }) =>
+    fetchAPI<AdminRoleDefPayload>(`/api/admin/settings/roles/${roleId}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  deleteRole: (roleId: string) =>
+    fetchAPI<{ deleted: string; roles: AdminRoleDefPayload[] }>(`/api/admin/settings/roles/${roleId}`, {
+      method: 'DELETE',
+    }),
+
+  addIntegration: (data: { name: string; type: string; status?: 'connected' | 'disconnected'; color?: string }) =>
+    fetchAPI<AdminIntegrationPayload>('/api/admin/settings/integrations', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  toggleIntegration: (integrationId: string, status?: 'connected' | 'disconnected') =>
+    fetchAPI<AdminIntegrationPayload>(`/api/admin/settings/integrations/${integrationId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(status ? { status } : {}),
+    }),
+
+  deleteIntegration: (integrationId: string) =>
+    fetchAPI<{ deleted: string; integrations: AdminIntegrationPayload[] }>(`/api/admin/settings/integrations/${integrationId}`, {
+      method: 'DELETE',
+    }),
+
+  addHorizon: (data: { label: string; start_fy: string; end_fy: string; years: number }) =>
+    fetchAPI<PlanningHorizonItem>('/api/admin/settings/horizons', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  deleteHorizon: (horizonId: string) =>
+    fetchAPI<{ deleted: string; planning_horizons: PlanningHorizonItem[] }>(`/api/admin/settings/horizons/${horizonId}`, {
+      method: 'DELETE',
+    }),
 };
 
 export default {
@@ -2657,4 +2868,5 @@ export default {
   workforce: workforceAPI,
   knowledge: knowledgeAPI,
   scenario: scenarioAPI,
+  adminSettings: adminSettingsAPI,
 };

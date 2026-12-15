@@ -4,7 +4,7 @@
 
 .ra-container {
   width: 100%;
-  max-width: 1160px;
+  max-width: 1440px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -405,14 +405,14 @@
 /* ── Market Benchmark Precision Grid (4 Equal Columns) ─────────────────── */
 .ra-market-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
   .ra-market-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -446,11 +446,11 @@
 /* ── 2-Column Split: Skills & Behavioral ────────────────────────────────── */
 .ra-split-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1100px) {
   .ra-split-2 {
     grid-template-columns: 1fr;
   }

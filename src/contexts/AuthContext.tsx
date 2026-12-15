@@ -23,6 +23,7 @@ export function normalizeEmployee(raw: Partial<Employee> & { id: string; full_na
     email: raw.email,
     department: raw.department || '',
     role: raw.role || '',
+    access_role: raw.access_role || '',
     team: raw.team || '',
     manager_name: raw.manager_name,
     location: raw.location || '',
@@ -42,6 +43,29 @@ export function normalizeEmployee(raw: Partial<Employee> & { id: string; full_na
     created_at: raw.created_at || '',
     updated_at: raw.updated_at || '',
   };
+}
+
+export function canAccessOrgTwin(employee?: Pick<Employee, 'access_role' | 'role' | 'department'> | null): boolean {
+  if (!employee) return false;
+  const access = (employee.access_role || '').trim().toLowerCase();
+  if (access === 'admin' || access === 'hr' || access === 'employer') return true;
+  const role = (employee.role || '').trim().toLowerCase();
+  const dept = (employee.department || '').trim().toLowerCase();
+  const isHrOrAdmin = (text: string) =>
+    /\b(admin|administrator|hr|human resources?|people ops|chief people|employer)\b/i.test(text);
+  return isHrOrAdmin(role) || isHrOrAdmin(dept);
+}
+
+export function canAccessEmployeeTwin(employee?: Pick<Employee, 'access_role' | 'role' | 'department'> | null): boolean {
+  if (!employee) return false;
+  const access = (employee.access_role || '').trim().toLowerCase();
+  if (access === 'admin' || access === 'employer') return false;
+  if (access === 'hr' || access === 'employee') return true;
+  const role = (employee.role || '').trim().toLowerCase();
+  const dept = (employee.department || '').trim().toLowerCase();
+  const isAdminOnly = (text: string) =>
+    /\b(admin|administrator|employer|chief people|executive)\b/i.test(text);
+  return !(isAdminOnly(role) || isAdminOnly(dept));
 }
 
 export const useAuth = () => {

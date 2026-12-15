@@ -111,6 +111,39 @@
   box-shadow: var(--shadow-sm);
 }
 
+.auth-role-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 0.25rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  gap: 0.25rem;
+}
+
+.auth-role-switch button {
+  border-radius: 9px;
+  padding: 0.52rem 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.auth-role-switch button[aria-checked='true'] {
+  background: #fff;
+  color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.auth-role-hint {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
 .auth-form h2 {
   margin: 0.4rem 0 0;
   font-size: 1.55rem;

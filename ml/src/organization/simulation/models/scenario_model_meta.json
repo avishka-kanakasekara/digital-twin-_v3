@@ -1,25 +1,31 @@
 {
-  "model_type": "MultiOutputRegressor(RandomForestRegressor(n_estimators=100, max_depth=12))",
-  "overall_r2": 0.8244,
+  "model_type": "MultiOutputRegressor(gradient_boosting)",
+  "selected_model": "gradient_boosting",
+  "validation_r2_comparison": {
+    "random_forest": 0.9185,
+    "extra_trees": 0.9297,
+    "gradient_boosting": 0.9306
+  },
+  "overall_r2": 0.9391,
   "r2_per_target": {
-    "target_headcount": 0.8878,
-    "target_run_cost_lkr": 0.8986,
-    "target_transition_cost_lkr": 0.9019,
-    "target_capability_gap": 0.9975,
-    "target_productivity_score": 0.9346,
-    "target_csat_score": 0.8965,
-    "target_absenteeism_rate": 0.7372,
-    "target_break_even_months": 0.3415
+    "target_headcount": 0.9758,
+    "target_run_cost_lkr": 0.9775,
+    "target_transition_cost_lkr": 0.9756,
+    "target_capability_gap": 0.9992,
+    "target_productivity_score": 0.9618,
+    "target_csat_score": 0.9379,
+    "target_absenteeism_rate": 0.8104,
+    "target_break_even_months": 0.8744
   },
   "mae_per_target": {
-    "target_headcount": 1.576,
-    "target_run_cost_lkr": 5192641.3756,
-    "target_transition_cost_lkr": 2976629.8904,
-    "target_capability_gap": 0.0079,
-    "target_productivity_score": 0.6663,
-    "target_csat_score": 0.64,
-    "target_absenteeism_rate": 0.1702,
-    "target_break_even_months": 4.884
+    "target_headcount": 1.9038,
+    "target_run_cost_lkr": 7650015.0969,
+    "target_transition_cost_lkr": 3415422.2812,
+    "target_capability_gap": 0.0045,
+    "target_productivity_score": 0.5093,
+    "target_csat_score": 0.4771,
+    "target_absenteeism_rate": 0.1252,
+    "target_break_even_months": 3.5895
   },
   "features": [
     "baseline_headcount",
@@ -45,6 +51,6 @@
     "target_absenteeism_rate",
     "target_break_even_months"
   ],
-  "training_samples": 1200,
-  "trained_date": "2026-10-27"
+  "training_samples": 2400,
+  "trained_date": "2026-12-15"
 }

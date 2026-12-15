@@ -643,3 +643,13 @@ CREATE TABLE IF NOT EXISTS workforce_employee_skill_records (
 ALTER TABLE workforce_employee_skill_records ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Allow all for service_role" ON workforce_employee_skill_records FOR ALL USING (true) WITH CHECK (true);
 
+CREATE TABLE IF NOT EXISTS admin_settings (
+    setting_key TEXT PRIMARY KEY,
+    value_json JSONB NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+ALTER TABLE admin_settings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow all for service_role" ON admin_settings FOR ALL USING (true) WITH CHECK (true);
+
+

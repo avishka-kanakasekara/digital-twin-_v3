@@ -1,7 +1,8 @@
 {
-  "model_type": "MultiOutput RandomForestRegressor",
-  "n_estimators": 120,
-  "max_depth": 12,
+  "model_type": "Strategy5B(gradient_boosting)",
+  "selected_model": "gradient_boosting",
+  "trained_at": "2026-12-15T12:43:08.699185+00:00",
+  "samples": 2400,
   "features": [
     "skill_distance_to_feeders",
     "business_criticality_index",
@@ -21,28 +22,43 @@
     "bot_pct",
     "bridge_pct"
   ],
-  "overall_mae": 3.761,
-  "overall_r2": 0.706,
+  "validation_comparison": {
+    "random_forest": {
+      "val_mae": 1.016,
+      "val_r2": 0.974
+    },
+    "extra_trees": {
+      "val_mae": 0.957,
+      "val_r2": 0.978
+    },
+    "gradient_boosting": {
+      "val_mae": 0.826,
+      "val_r2": 0.984
+    }
+  },
+  "cv_r2_mean": 0.984,
+  "overall_mae": 0.803,
+  "overall_r2": 0.984,
   "target_metrics": {
     "build_pct": {
-      "mae": 5.736,
-      "r2": 0.874
+      "mae": 1.28,
+      "r2": 0.991
     },
     "buy_pct": {
-      "mae": 4.544,
-      "r2": 0.852
+      "mae": 0.994,
+      "r2": 0.994
     },
     "borrow_pct": {
-      "mae": 4.506,
-      "r2": 0.286
+      "mae": 0.677,
+      "r2": 0.977
     },
     "bot_pct": {
-      "mae": 3.404,
-      "r2": 0.526
+      "mae": 0.869,
+      "r2": 0.961
     },
     "bridge_pct": {
-      "mae": 0.618,
-      "r2": 0.99
+      "mae": 0.193,
+      "r2": 0.999
     }
   }
 }

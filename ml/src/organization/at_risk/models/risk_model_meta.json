@@ -1,0 +1,33 @@
+{
+  "model_name": "at_risk_predictor",
+  "selected_model": "gradient_boosting",
+  "trained_at": "2026-12-15T12:42:37.951754+00:00",
+  "samples": 2400,
+  "features": [
+    "hours_worked",
+    "tenure_months",
+    "performance_score",
+    "last_1_on_1_days"
+  ],
+  "targets": [
+    "burnout_probability",
+    "career_stagnation_score"
+  ],
+  "validation_comparison": {
+    "random_forest": {
+      "val_mae": 0.0509,
+      "val_r2": 0.9269
+    },
+    "extra_trees": {
+      "val_mae": 0.049,
+      "val_r2": 0.9341
+    },
+    "gradient_boosting": {
+      "val_mae": 0.0427,
+      "val_r2": 0.9466
+    }
+  },
+  "cv_r2_mean": 0.9479,
+  "test_mae": 0.0425,
+  "test_r2": 0.9459
+}

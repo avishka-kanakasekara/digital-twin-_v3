@@ -1,0 +1,25 @@
+{
+  "model_name": "talent_marketplace_tfidf_gradient_boosting",
+  "selected_model": "gradient_boosting",
+  "version": "2.0.0",
+  "trained_at": "2026-12-15T12:43:48.962744+00:00",
+  "skills_indexed": 89,
+  "vocab_size": 2612,
+  "samples": 2000,
+  "validation_comparison": {
+    "random_forest": {
+      "val_mae": 2.1701,
+      "val_r2": 0.983
+    },
+    "extra_trees": {
+      "val_mae": 2.045,
+      "val_r2": 0.9846
+    },
+    "gradient_boosting": {
+      "val_mae": 1.9181,
+      "val_r2": 0.9869
+    }
+  },
+  "r2_score": 0.9885,
+  "test_mae": 1.8094
+}

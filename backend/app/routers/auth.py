@@ -31,6 +31,28 @@ def _email(value: str) -> str:
     return email
 
 
+_ALLOWED_ACCESS_ROLES = {"employee", "hr", "admin"}
+
+
+def _resolve_access_role(requested: str | None, role: str | None, department: str | None) -> str:
+    explicit = _clean(requested, 20).lower()
+    if explicit:
+        if explicit not in _ALLOWED_ACCESS_ROLES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Account type must be Employee, HR, or Admin.",
+            )
+        return explicit
+
+    role_lower = (role or "").lower()
+    dept_lower = (department or "").lower()
+    if any(k in role_lower or k in dept_lower for k in ("hr", "human resource")):
+        return "hr"
+    if any(k in role_lower or k in dept_lower for k in ("admin", "employer", "chief people", "executive")):
+        return "admin"
+    return "employee"
+
+
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(req: RegisterRequest):
     """Register a new employee and return a JWT token."""
@@ -45,6 +67,10 @@ def register(req: RegisterRequest):
     if len(password) > 72:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password must be 72 characters or fewer.")
 
+    department = _clean(req.department, 80) or None
+    role = _clean(req.role, 80) or None
+    derived_access_role = _resolve_access_role(req.access_role, role, department)
+
     existing = sb.table("employees").select("id").eq("email", email).execute()
     if existing.data:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
@@ -56,8 +82,6 @@ def register(req: RegisterRequest):
 
     employee_id = str(uuid.uuid4())
     initials = "".join(word[0].upper() for word in full_name.split()[:2]) or "U"
-    department = _clean(req.department, 80) or None
-    role = _clean(req.role, 80) or None
 
     emp_data = {
         "id": employee_id,
@@ -68,11 +92,9 @@ def register(req: RegisterRequest):
         "initials": initials,
         "department": department,
         "role": role,
-        "access_role": "admin" if any(k in (role or "").lower() or k in (department or "").lower() for k in ("admin", "hr", "employer", "manager", "director")) else "employee",
+        "access_role": derived_access_role,
         "employment_status": "Active",
     }
-    if sb.db.dialect != "postgresql":
-        emp_data["access_role"] = "employee"
 
     with sb.transaction():
         sb.table("employees").insert(emp_data).execute()

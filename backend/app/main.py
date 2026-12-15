@@ -31,6 +31,7 @@ from app.routers import (
     workforce_intelligence,
     succession,
     scenario_simulator,
+    admin_settings,
 )
 
 
@@ -151,6 +152,7 @@ app.include_router(departments.router)
 app.include_router(workforce_intelligence.router)
 app.include_router(succession.router)
 app.include_router(scenario_simulator.router)
+app.include_router(admin_settings.router)
 
 
 @app.get("/", tags=["Health"])

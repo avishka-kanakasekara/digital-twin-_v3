@@ -104,9 +104,15 @@ class SupabaseDatabase:
 
     def __init__(self):
         url = settings.SUPABASE_URL or "https://khrchkotgqbpzhurmbju.supabase.co"
-        key = settings.SUPABASE_SERVICE_ROLE_KEY or settings.SUPABASE_ANON_KEY
+        service_key = (settings.SUPABASE_SERVICE_ROLE_KEY or "").strip()
+        if service_key.lower().startswith("your_") or "placeholder" in service_key.lower():
+            service_key = ""
+        anon_key = (settings.SUPABASE_ANON_KEY or "").strip()
+        if anon_key.lower().startswith("your_") or "placeholder" in anon_key.lower():
+            anon_key = ""
+        key = service_key or anon_key
         if not key:
-            raise FabricDataError("SUPABASE_SERVICE_ROLE_KEY must be configured in backend/.env")
+            raise FabricDataError("SUPABASE_SERVICE_ROLE_KEY or SUPABASE_ANON_KEY must be configured in backend/.env")
         self._client: SupabaseSdkClient = create_client(url, key)
         self.db = self
 

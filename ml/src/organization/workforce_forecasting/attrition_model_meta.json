@@ -1,0 +1,30 @@
+{
+  "model_name": "workforce_attrition_forecaster",
+  "selected_model": "gradient_boosting",
+  "trained_at": "2026-12-15T12:44:02.631987+00:00",
+  "samples": 2500,
+  "features": [
+    "current_headcount",
+    "average_burnout_score",
+    "comp_ratio",
+    "industry_demand",
+    "average_tenure_years"
+  ],
+  "validation_comparison": {
+    "random_forest": {
+      "val_mae": 2.5887,
+      "val_r2": 0.8864
+    },
+    "extra_trees": {
+      "val_mae": 2.8026,
+      "val_r2": 0.8704
+    },
+    "gradient_boosting": {
+      "val_mae": 2.4727,
+      "val_r2": 0.8994
+    }
+  },
+  "cv_r2_mean": 0.9179,
+  "test_mae": 2.5965,
+  "test_r2": 0.9064
+}

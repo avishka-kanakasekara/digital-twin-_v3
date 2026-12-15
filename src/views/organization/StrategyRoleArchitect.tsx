@@ -2,32 +2,34 @@ import React, { useState, useEffect } from 'react';
 import {
   Users, Plus, CheckCircle2, X, Sparkles,
   TrendingUp, Download, Clock,
-  Workflow, BookOpen, Filter, Search, RefreshCw,
+  Workflow, Filter, Search, RefreshCw,
   ChevronRight, ChevronDown, Building2
 } from 'lucide-react';
 import {
   ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, AreaChart, Area
 } from 'recharts';
 import api from '../../lib/api';
+import { useSettings } from '../../context/SettingsContext';
 
 import { RoleArchitectStudio } from './RoleArchitectStudio';
-type TabMode = 'role-studio' | 'roles' | 'drivers' | 'demand' | 'skills';
+type TabMode = 'role-studio' | 'roles' | 'drivers';
 
 export const StrategyRoleArchitect: React.FC = () => {
+  const { departments: settingsDepartments } = useSettings();
   const [activeTab, setActiveTab] = useState<TabMode>('role-studio');
   const [cycle, setCycle] = useState('FY26 – FY28 (Active Plan)');
   const [department, setDepartment] = useState('All Departments');
   const [evolutionFilter, setEvolutionFilter] = useState('ALL');
   const [tierFilter, setTierFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isSynthesizing, setIsSynthesizing] = useState(false);
   const [, setLoading] = useState(false);
 
   // Selected detail states
   const [selectedRole, setSelectedRole] = useState<any | null>(null);
-  
+
   // Modals for creation
   const [isCreateRoleOpen, setIsCreateRoleOpen] = useState(false);
   const [isCreateDriverOpen, setIsCreateDriverOpen] = useState(false);
@@ -38,15 +40,24 @@ export const StrategyRoleArchitect: React.FC = () => {
   const [skillsTaxonomy, setSkillsTaxonomy] = useState<any[]>([]);
   const [forecastTimeline, setForecastTimeline] = useState<any[]>([]);
   const [summaryData, setSummaryData] = useState<any>({
-    current_headcount: 63,
-    planned_growth: 22,
-    target_headcount: 85,
-    future_roles_count: 14,
-    key_skills_count: 60,
-    strategy_drivers_count: 6,
-    primary_goal: 'FY26–FY28 Enterprise Strategic Workforce Transformation',
-    five_b_aggregate: { build: 54, buy: 23, borrow: 7, bot: 11, bridge: 5 }
+    current_headcount: 0,
+    planned_growth: 0,
+    target_headcount: 0,
+    future_roles_count: 0,
+    key_skills_count: 0,
+    strategy_drivers_count: 0,
+    primary_goal: 'Loading strategic workforce targets...',
+    five_b_aggregate: { build: 0, buy: 0, borrow: 0, bot: 0, bridge: 0 },
   });
+
+  const availableDepartments = Array.from(
+    new Set([
+      'All Departments',
+      ...settingsDepartments.map((d) => d.name).filter(Boolean),
+      ...futureRoles.map((r) => r.dept).filter(Boolean),
+      ...strategyDrivers.map((d) => d.affected_dept).filter(Boolean),
+    ])
+  );
 
   // New role form state
   const [newRoleTitle, setNewRoleTitle] = useState('');
@@ -284,11 +295,9 @@ export const StrategyRoleArchitect: React.FC = () => {
                   onChange={(e) => setDepartment(e.target.value)}
                   className="bg-transparent focus:outline-none cursor-pointer pr-6 appearance-none text-slate-800 font-semibold text-xs"
                 >
-                  <option>All Departments</option>
-                  <option>Engineering</option>
-                  <option>Operations</option>
-                  <option>Corporate</option>
-                  <option>Product</option>
+                  {availableDepartments.map(d => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
                 </select>
                 <ChevronDown size={12} className="text-slate-400 pointer-events-none -ml-4" />
               </div>
@@ -452,13 +461,13 @@ export const StrategyRoleArchitect: React.FC = () => {
             }`}
           >
             <Sparkles size={14} className={activeTab === 'role-studio' ? 'text-white' : 'text-blue-500'} />
-            <span>AI Role Architect Studio</span>
+            <span>AI Role Studio</span>
             <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${activeTab === 'role-studio' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'}`}>
-              6-Step Engine
+              Interactive
             </span>
           </button>
           
-          {/* Tab 1: Roles & Architecture */}
+          {/* Tab 1: Roles & 5B Blueprint */}
           <button
             onClick={() => setActiveTab('roles')}
             className={`flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-all duration-150 cursor-pointer whitespace-nowrap ${
@@ -468,7 +477,7 @@ export const StrategyRoleArchitect: React.FC = () => {
             }`}
           >
             <Users size={14} className={activeTab === 'roles' ? 'text-blue-600' : 'text-slate-400'} />
-            <span>Roles & Architecture</span>
+            <span>Roles & 5B Blueprint</span>
             <span className={`text-[10px] font-mono font-bold px-2 py-1 rounded-full leading-none ${
               activeTab === 'roles' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-slate-200/80 text-slate-500'
             }`}>
@@ -491,42 +500,6 @@ export const StrategyRoleArchitect: React.FC = () => {
               activeTab === 'drivers' ? 'bg-violet-50 text-violet-700 border border-violet-200' : 'bg-slate-200/80 text-slate-500'
             }`}>
               {strategyDrivers.length || 6}
-            </span>
-          </button>
-
-          {/* Tab 3: Demand Lines */}
-          <button
-            onClick={() => setActiveTab('demand')}
-            className={`flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-all duration-150 cursor-pointer whitespace-nowrap ${
-              activeTab === 'demand'
-                ? 'bg-white text-emerald-700 shadow-xs border border-emerald-200/90'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-            }`}
-          >
-            <TrendingUp size={14} className={activeTab === 'demand' ? 'text-emerald-600' : 'text-slate-400'} />
-            <span>Demand Lines</span>
-            <span className={`text-[10px] font-mono font-bold px-2 py-1 rounded-full leading-none ${
-              activeTab === 'demand' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-200/80 text-slate-500'
-            }`}>
-              42
-            </span>
-          </button>
-
-          {/* Tab 4: Skill Taxonomy */}
-          <button
-            onClick={() => setActiveTab('skills')}
-            className={`flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-all duration-150 cursor-pointer whitespace-nowrap ${
-              activeTab === 'skills'
-                ? 'bg-white text-teal-700 shadow-xs border border-teal-200/90'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-            }`}
-          >
-            <BookOpen size={14} className={activeTab === 'skills' ? 'text-teal-600' : 'text-slate-400'} />
-            <span>Skill Taxonomy</span>
-            <span className={`text-[10px] font-mono font-bold px-2 py-1 rounded-full leading-none ${
-              activeTab === 'skills' ? 'bg-teal-50 text-teal-700 border border-teal-200' : 'bg-slate-200/80 text-slate-500'
-            }`}>
-              {skillsTaxonomy.length || 60}
             </span>
           </button>
 
@@ -565,7 +538,10 @@ export const StrategyRoleArchitect: React.FC = () => {
 
       {/* Filter Row: Vibrant, High-Contrast Filter Rail */}
       {activeTab === 'role-studio' && (
-        <RoleArchitectStudio />
+        <RoleArchitectStudio onRolePublished={(newRole) => {
+          setFutureRoles(prev => [newRole, ...prev]);
+          triggerToast(`Role "${newRole.role_title}" registered into Enterprise Catalog!`);
+        }} />
       )}
 
       {activeTab === 'roles' && (
@@ -677,6 +653,45 @@ export const StrategyRoleArchitect: React.FC = () => {
       {activeTab === 'roles' && (
         <div className="flex flex-col gap-4">
 
+          {/* Headcount Trajectory & Strategic Capacity Chart */}
+          <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-2xs">
+            <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+              <div>
+                <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
+                  <TrendingUp size={15} className="text-blue-600" />
+                  Headcount Trajectory & Capacity Target (FY25 – FY28)
+                </div>
+                <div className="text-[11px] text-slate-400 mt-0.5">Active baseline FTEs vs. planned target capacity trajectory</div>
+              </div>
+              <div className="flex items-center gap-3 text-[11px] font-semibold">
+                <span className="flex items-center gap-1.5 text-indigo-600"><span className="w-2.5 h-2.5 bg-indigo-600 inline-block rounded-full" />Target Capacity</span>
+                <span className="flex items-center gap-1.5 text-sky-600"><span className="w-2.5 h-2.5 bg-sky-500 inline-block rounded-full" />Active Baseline</span>
+              </div>
+            </div>
+            <div className="h-44 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={forecastTimeline}>
+                  <defs>
+                    <linearGradient id="colorTarget" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.25}/>
+                      <stop offset="95%" stopColor="#4f46e5" stopOpacity={0.0}/>
+                    </linearGradient>
+                    <linearGradient id="colorCurrent" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#0284c7" stopOpacity={0.25}/>
+                      <stop offset="95%" stopColor="#0284c7" stopOpacity={0.0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                  <XAxis dataKey="year" stroke="#94a3b8" fontSize={11} tickLine={false} />
+                  <YAxis domain={['dataMin - 5', 'dataMax + 10']} stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
+                  <Tooltip contentStyle={{ fontSize: 11, borderRadius: 8, border: '1px solid #e2e8f0' }} />
+                  <Area type="monotone" dataKey="target" stroke="#4f46e5" strokeWidth={2} fill="url(#colorTarget)" name="Target Capacity" />
+                  <Area type="monotone" dataKey="headcount" stroke="#0284c7" strokeWidth={2} fill="url(#colorCurrent)" name="Active Headcount" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
           {/* Clean Enterprise Role Cards Grid - Responsive Auto-Fill Guaranteeing 2-3 Columns */}
           <div
             className="w-full"
@@ -753,7 +768,7 @@ export const StrategyRoleArchitect: React.FC = () => {
                         {/* Line 2: Metric */}
                         <div className="flex items-center justify-between my-1">
                           <div className="flex items-baseline gap-1">
-                            <span className="text-xl font-black text-slate-900 tracking-tight leading-none">{targetHeadcount}</span>
+                            <span className="text-base font-bold text-slate-900 tracking-tight leading-none">{targetHeadcount}</span>
                             <span className="text-[11px] text-slate-400 font-semibold">FTE</span>
                           </div>
                           <span className={`text-[10px] font-bold px-2 py-1 rounded-full border leading-none ${
@@ -967,180 +982,6 @@ export const StrategyRoleArchitect: React.FC = () => {
 
         </div>
       )}
-
-      {/* ============================================================== */}
-      {/* TAB 3: DEMAND LINES (SECTION 1.5) */}
-      {/* ============================================================== */}
-      {activeTab === 'demand' && (
-        <div className="flex flex-col gap-4">
-
-          {/* Chart */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <div className="text-[11px] font-bold text-slate-900">Headcount Trajectory</div>
-                <div className="text-[11px] text-slate-400">Active baseline vs. planned target capacity</div>
-              </div>
-              <div className="flex items-center gap-3 text-[10.5px]">
-                <span className="flex items-center gap-2"><span className="w-3 h-0.5 bg-indigo-500 inline-block rounded" />Target</span>
-                <span className="flex items-center gap-2"><span className="w-3 h-0.5 bg-sky-500 inline-block rounded" />Active HC</span>
-              </div>
-            </div>
-            <div className="h-52 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={forecastTimeline}>
-                  <defs>
-                    <linearGradient id="colorTarget" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.2}/>
-                      <stop offset="95%" stopColor="#4f46e5" stopOpacity={0.0}/>
-                    </linearGradient>
-                    <linearGradient id="colorCurrent" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0284c7" stopOpacity={0.2}/>
-                      <stop offset="95%" stopColor="#0284c7" stopOpacity={0.0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                  <XAxis dataKey="year" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                  <YAxis domain={['dataMin - 150', 'dataMax + 150']} stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
-                  <Tooltip contentStyle={{ fontSize: 11, borderRadius: 8, border: '1px solid #e2e8f0' }} />
-                  <Area type="monotone" dataKey="target" stroke="#4f46e5" strokeWidth={2} fill="url(#colorTarget)" name="Target" />
-                  <Area type="monotone" dataKey="headcount" stroke="#0284c7" strokeWidth={2} fill="url(#colorCurrent)" name="Active HC" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Demand table — simplified 6 columns */}
-          <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-900">Demand Lines by Role & Fiscal Year</span>
-              <span className="text-[10.5px] text-slate-400">{futureRoles.flatMap(r => r.demand_lines || []).length} lines</span>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-100 text-[10px] font-bold uppercase text-slate-400 bg-slate-50/60">
-                    <th className="px-4 py-2">Role</th>
-                    <th className="px-4 py-2 text-center">FY</th>
-                    <th className="px-4 py-2 text-center">Current HC</th>
-                    <th className="px-4 py-2 text-center">Net Target</th>
-                    <th className="px-4 py-2 text-center text-emerald-600">Net New</th>
-                    <th className="px-4 py-2 text-center">Confidence</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {futureRoles.flatMap(r =>
-                    (r.demand_lines || []).map((line: any) => (
-                      <tr key={line.demand_line_id} className="hover:bg-slate-50/40 transition-colors">
-                        <td className="px-4 py-2">
-                          <div className="font-semibold text-slate-800 truncate max-w-[220px]">{r.role_title}</div>
-                          <div className="text-[10px] text-slate-400 font-mono">{r.job_code}</div>
-                        </td>
-                        <td className="px-4 py-2 text-center font-bold text-slate-700">{line.fiscal_year}</td>
-                        <td className="px-4 py-2 text-center text-slate-500">{r.current_headcount}</td>
-                        <td className="px-4 py-2 text-center font-bold text-slate-900">{line.demand_headcount_net}</td>
-                        <td className="px-4 py-2 text-center font-bold text-emerald-600">+{line.net_new_demand}</td>
-                        <td className="px-4 py-2 text-center">
-                          <span className={`font-bold text-[11px] ${
-                            line.confidence_level >= 0.85 ? 'text-emerald-600'
-                            : line.confidence_level >= 0.70 ? 'text-amber-600'
-                            : 'text-rose-500'
-                          }`}>{Math.round(line.confidence_level * 100)}%</span>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-        </div>
-      )}
-
-      {/* ============================================================== */}
-      {/* TAB 4: SKILL TAXONOMY (SECTION 1.2) */}
-      {/* ============================================================== */}
-      {activeTab === 'skills' && (
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Skill Taxonomy & Market Signals</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Controlled skill catalog records referencing standardized taxonomy codes and external demand indices.
-              </p>
-            </div>
-          </div>
-
-          {/* Clean 2-Column Card Grid (2 Cards Per Row) */}
-          <div
-            className="w-full"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-              gap: '16px'
-            }}
-          >
-            {skillsTaxonomy.map(skill => (
-              <div key={skill.skill_id} className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-2xs hover:shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between gap-3">
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10.5px] font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded">
-                      {skill.skill_id}
-                    </span>
-                    <div>
-                      {skill.is_emerging && (
-                        <span className="text-[9.5px] font-bold px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          EMERGING
-                        </span>
-                      )}
-                      {skill.is_sunsetting && (
-                        <span className="text-[9.5px] font-bold px-2 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                          SUNSETTING
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h4 className="text-[14px] font-bold text-slate-900 leading-snug">{skill.skill_name}</h4>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      {skill.skill_family} · {skill.skill_category}
-                    </p>
-                  </div>
-
-                  {/* 4 Metric Tiles in 1 Row */}
-                  <div className="grid grid-cols-4 gap-2 pt-1">
-                    <div className="p-2 bg-slate-50 border border-slate-100 rounded-lg text-center">
-                      <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Demand</div>
-                      <div className="text-[13px] font-black text-slate-800 mt-1">{Math.round(skill.market_demand_index * 100)}%</div>
-                    </div>
-                    <div className="p-2 bg-slate-50 border border-slate-100 rounded-lg text-center">
-                      <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Supply</div>
-                      <div className="text-[13px] font-black text-slate-800 mt-1">{Math.round(skill.market_supply_index * 100)}%</div>
-                    </div>
-                    <div className="p-2 bg-slate-50 border border-slate-100 rounded-lg text-center">
-                      <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Half-Life</div>
-                      <div className="text-[13px] font-black text-slate-800 mt-1">{skill.skill_half_life_months} mo</div>
-                    </div>
-                    <div className="p-2 bg-slate-50 border border-slate-100 rounded-lg text-center">
-                      <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Hours/Lvl</div>
-                      <div className="text-[13px] font-black text-slate-800 mt-1">{skill.typical_learning_hours_per_level}h</div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10.5px] text-slate-400">
-                  <span>Standard Taxonomy</span>
-                  <span className="font-mono font-medium text-slate-600">{skill.external_taxonomy_code || 'ESCO:2511'}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-
 
       {/* ============================================================== */}
       {/* MODAL 1: FULL SPECIFICATION SHEET DRAWER */}
@@ -1361,13 +1202,53 @@ export const StrategyRoleArchitect: React.FC = () => {
             </div>
 
             {/* Modal Footer */}
-            <div className="flex justify-end gap-2 pt-4 border-t border-slate-200 mt-4">
+            <div className="flex items-center justify-between gap-2 pt-4 border-t border-slate-200 mt-4 flex-wrap">
               <button
-                onClick={() => setSelectedRole(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg transition-colors cursor-pointer"
+                onClick={() => {
+                  try {
+                    const existingReqs = JSON.parse(localStorage.getItem('active_recruitment_requisitions') || '[]');
+                    existingReqs.unshift({
+                      id: `req-${Date.now()}`,
+                      role: selectedRole.role_title,
+                      dept: selectedRole.dept,
+                      level: selectedRole.career_level_id,
+                      urgency: selectedRole.criticality_tier === 'Tier 1' ? 'HIGH' : 'MEDIUM',
+                      gap: selectedRole.gap || '+4',
+                      addedAt: new Date().toLocaleDateString(),
+                      status: 'Open Requisition'
+                    });
+                    localStorage.setItem('active_recruitment_requisitions', JSON.stringify(existingReqs));
+                    triggerToast(`Added ${selectedRole.role_title} to Active Recruitment Requisitions!`);
+                  } catch (e) {
+                    console.error(e);
+                  }
+                }}
+                className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-bold text-xs rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
               >
-                Close Sheet
+                <Plus size={13} className="text-emerald-600" />
+                <span>Send to Recruiting Plan</span>
               </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    const roleToOpen = selectedRole;
+                    setSelectedRole(null);
+                    setActiveTab('role-studio');
+                    triggerToast(`Opening AI Studio for ${roleToOpen.role_title}...`);
+                  }}
+                  className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+                >
+                  <Sparkles size={13} className="text-white" />
+                  <span>Synthesize in Studio</span>
+                </button>
+                <button
+                  onClick={() => setSelectedRole(null)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg transition-colors cursor-pointer"
+                >
+                  Close Sheet
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1410,10 +1291,9 @@ export const StrategyRoleArchitect: React.FC = () => {
                     onChange={(e) => setNewRoleDept(e.target.value)}
                     className="w-full p-2 bg-white border border-slate-200 rounded-lg text-slate-800"
                   >
-                    <option>Engineering</option>
-                    <option>Operations</option>
-                    <option>Corporate</option>
-                    <option>Product</option>
+                    {availableDepartments.filter(d => d !== 'All Departments').map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -1566,10 +1446,9 @@ export const StrategyRoleArchitect: React.FC = () => {
                     onChange={(e) => setNewDriverDept(e.target.value)}
                     className="w-full p-2 bg-white border border-slate-200 rounded-lg text-slate-800"
                   >
-                    <option>Engineering</option>
-                    <option>Operations</option>
-                    <option>Corporate</option>
-                    <option>Product</option>
+                    {availableDepartments.filter(d => d !== 'All Departments').map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
                   </select>
                 </div>
               </div>

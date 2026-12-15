@@ -108,7 +108,7 @@ export const useOrganizationAnomalies = () => {
       try {
         setLoading(true);
         const data = await api.organization.getAnomalies();
-        setAnomalies(data);
+        setAnomalies(Array.isArray(data) ? data : (data?.anomalies ?? []));
         setError(null);
       } catch (err) {
         setError(err instanceof Error ? err : new Error('Failed to fetch organization anomalies'));

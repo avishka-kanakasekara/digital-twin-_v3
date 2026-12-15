@@ -77,10 +77,10 @@ export const InnovationHub: React.FC = () => {
 
       {/* Header */}
       <div className="mt-4">
-        <h1 className="text-3xl font-extrabold mb-2 tracking-tight" style={{ color: '#0f172a' }}>Innovation & Knowledge Hub</h1>
-        <p className="text-base font-bold bg-white px-4 py-2 rounded-xl shadow-sm border border-white" style={{ color: '#475569', display: 'inline-block', backgroundColor: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(12px)' }}>
-          <Sparkles size={16} className="inline mr-2" style={{ color: '#6366f1', marginBottom: '2px' }} />
-          Organization Digital Twin • Submit ideas, join communities, and track innovation pipeline using ML text embeddings.
+        <h1 className="text-lg font-bold mb-1.5 tracking-tight" style={{ color: '#0f172a' }}>Innovation & Knowledge Hub</h1>
+        <p className="text-xs font-medium bg-white px-3.5 py-2 rounded-xl shadow-sm border border-white" style={{ color: '#475569', display: 'inline-block', backgroundColor: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(12px)' }}>
+          <Sparkles size={14} className="inline mr-2" style={{ color: '#6366f1', marginBottom: '2px' }} />
+          Submit ideas, join communities, and track the innovation pipeline.
         </p>
       </div>
 
@@ -96,8 +96,8 @@ export const InnovationHub: React.FC = () => {
                 <Lightbulb size={24} style={{ color: scoreResult ? '#10b981' : '#2563eb' }} />
               </div>
               <div>
-                <h3 className="font-extrabold text-lg uppercase tracking-wide" style={{ color: '#0f172a' }}>Submit Idea</h3>
-                <p className="text-xs font-extrabold uppercase tracking-wider mt-1" style={{ color: '#6366f1' }}>Real-time ML Scoring</p>
+                <h3 className="font-bold text-sm uppercase tracking-wide" style={{ color: '#0f172a' }}>Submit Idea</h3>
+                <p className="text-[11px] font-semibold uppercase tracking-wider mt-0.5" style={{ color: '#6366f1' }}>Real-time Scoring</p>
               </div>
             </div>
 
@@ -275,12 +275,12 @@ export const InnovationHub: React.FC = () => {
                   <X size={20} />
                 </button>
 
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-[1.25rem] flex items-center justify-center text-white font-extrabold text-2xl sm:text-3xl shrink-0 shadow-[0_8px_20px_rgba(0,0,0,0.15)]" style={{ background: getAuthorGradient(idea.authorBg) }}>
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+                  <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-bold text-lg shrink-0 shadow-[0_8px_20px_rgba(0,0,0,0.15)]" style={{ background: getAuthorGradient(idea.authorBg) }}>
                     {idea.authorInitials}
                   </div>
                   <div className="flex-1 pr-8 w-full">
-                    <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-4 tracking-tight leading-tight">{idea.title}</h2>
+                    <h2 className="text-lg font-bold text-slate-900 mb-3 tracking-tight leading-tight">{idea.title}</h2>
                     <div className="flex flex-wrap gap-2.5">
                       <span className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-100/50 border border-emerald-300/50 flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.15)]">
                         <TrendingUp size={14} className="text-emerald-500" /> Impact: {idea.impactScore}/100
@@ -322,7 +322,7 @@ export const InnovationHub: React.FC = () => {
                       </div>
                       <div>
                         <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Required Investment</h3>
-                        <p className="font-black text-slate-900 text-2xl tracking-tight">{idea.budget}</p>
+                        <p className="font-bold text-slate-900 text-lg tracking-tight">{idea.budget}</p>
                       </div>
                     </div>
 

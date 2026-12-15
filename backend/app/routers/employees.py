@@ -113,6 +113,15 @@ def update_employee(employee_id: str, data: EmployeeUpdate):
     if not update_data:
         return existing.data[0]
 
+    if "access_role" in update_data and update_data["access_role"] is not None:
+        normalized_role = str(update_data["access_role"]).strip().lower()
+        if normalized_role not in {"employee", "hr", "admin"}:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="access_role must be employee, hr, or admin",
+            )
+        update_data["access_role"] = normalized_role
+
     # Compute profile completeness
     emp = existing.data[0]
     emp.update(update_data)

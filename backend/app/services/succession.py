@@ -677,6 +677,35 @@ def score_candidate(
     for row in gaps + strengths:
         kind = row.get("evidence") or "missing"
         evidence_counts[kind] = evidence_counts.get(kind, 0) + 1
+
+    # Enrich candidate scoring with trained Succession Readiness Random Forest ML model
+    ml_readiness = None
+    ml_continuity_risk = None
+    ml_model_used = "deterministic_rules"
+    try:
+        from pathlib import Path
+        import sys
+        _repo_root = str(Path(__file__).resolve().parents[3])
+        if _repo_root not in sys.path:
+            sys.path.append(_repo_root)
+        from ml.src.organization.succession.readiness_model import predict_succession_readiness
+
+        incumbent_risk_map = {"Low": 25.0, "Medium": 55.0, "High": 85.0}
+        ml_out = predict_succession_readiness({
+            "skill_match_pct": round(100 * coverage, 1),
+            "tenure_years": float(years or 2.5),
+            "leadership_score": 70.0 + (15.0 if same_family else 0.0),
+            "performance_rating": 75.0 + (10.0 * verified),
+            "certifications_count": float(verified_hits),
+            "kt_completion_pct": 50.0,
+            "incumbent_risk_score": incumbent_risk_map.get(str(role.get("departure_risk") or "Medium"), 55.0),
+        })
+        ml_readiness = ml_out["ml_readiness_score"]
+        ml_continuity_risk = ml_out["continuity_risk_score"]
+        ml_model_used = ml_out["model_used"]
+    except Exception:
+        pass
+
     return {
         "employee_id": str(candidate["id"]),
         "candidate_readiness_score": readiness,
@@ -688,6 +717,9 @@ def score_candidate(
             "years_experience": years,
             "same_department": same_department,
             "same_role_family": same_family,
+            "ml_readiness_score": ml_readiness,
+            "continuity_risk_score": ml_continuity_risk,
+            "ml_model_used": ml_model_used,
             "mandatory_unmet": unmet,
             "evidence": evidence_counts,
             "hours_policy": "Shown only when the requirement has a configured hours_estimate. A one-level gap is not assumed to be 20 hours.",

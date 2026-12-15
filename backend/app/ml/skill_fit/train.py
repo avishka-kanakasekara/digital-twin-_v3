@@ -61,7 +61,9 @@ def train(seed: int = SEED) -> dict:
     winner = candidates[chosen]["model"]
     version = f"synthetic-{FEATURE_SCHEMA}-{seed}"
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
-    joblib.dump({"pipeline": winner, "features": list(FEATURES), "version": version}, MODEL_PATH)
+    tmp_model_path = ARTIFACT_DIR / "skill_fit_model.joblib.tmp"
+    joblib.dump({"pipeline": winner, "features": list(FEATURES), "version": version}, tmp_model_path)
+    tmp_model_path.replace(MODEL_PATH)
     metadata = {
         "version": version,
         "model_type": chosen,

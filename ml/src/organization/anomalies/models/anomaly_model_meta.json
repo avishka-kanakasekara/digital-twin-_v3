@@ -1,0 +1,18 @@
+{
+  "model_name": "org_anomaly_isolation_forest",
+  "version": "2.0.0",
+  "trained_at": "2026-12-15T12:43:54.350422+00:00",
+  "features": [
+    "attrition_rate",
+    "avg_skill_gap",
+    "burnout_index",
+    "headcount_delta_pct",
+    "engagement_score"
+  ],
+  "train_samples": 938,
+  "test_samples": 380,
+  "normal_accuracy": 1.0,
+  "anomaly_recall": 0.975,
+  "test_f1": 0.9873,
+  "test_roc_auc": 1.0
+}

@@ -16,7 +16,7 @@
     "gap_count",
     "project_type"
   ],
-  "trained_at": "2026-10-14T08:33:06+00:00",
+  "trained_at": "2026-12-15T12:45:15+00:00",
   "rows": 1200,
   "class_balance": {
     "positive": 830,
@@ -31,7 +31,7 @@
       "recall": 0.9578
     },
     "random_forest": {
-      "roc_auc": 0.6298,
+      "roc_auc": 0.6299,
       "brier": 0.2031,
       "precision": 0.6962,
       "recall": 0.994

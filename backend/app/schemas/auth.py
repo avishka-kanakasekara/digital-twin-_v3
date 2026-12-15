@@ -19,6 +19,7 @@ class RegisterRequest(BaseModel):
     employee_code: Optional[str] = None
     department: Optional[str] = None
     role: Optional[str] = None
+    access_role: Optional[str] = None
 
 
 class TokenResponse(BaseModel):

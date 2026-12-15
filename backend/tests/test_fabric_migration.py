@@ -196,6 +196,38 @@ def test_signup_without_employee_code_then_login(client):
     assert "password_hash" not in me.json()
 
 
+def test_signup_explicit_access_role(client):
+    for chosen_role in ("employee", "hr", "admin"):
+        email = f"{chosen_role}.{uuid.uuid4().hex[:8]}@company.com"
+        created = client.post(
+            "/api/auth/register",
+            json={
+                "email": email,
+                "password": "correct-horse",
+                "full_name": f"{chosen_role.title()} User",
+                "department": "Engineering",
+                "role": "Member",
+                "access_role": chosen_role,
+            },
+        )
+        assert created.status_code == 201, created.text
+        token = created.json()["access_token"]
+        me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+        assert me.status_code == 200
+        assert me.json()["access_role"] == chosen_role
+
+    invalid = client.post(
+        "/api/auth/register",
+        json={
+            "email": f"bad.{uuid.uuid4().hex[:8]}@company.com",
+            "password": "correct-horse",
+            "full_name": "Invalid Role",
+            "access_role": "superadmin",
+        },
+    )
+    assert invalid.status_code == 400
+
+
 def test_storage_rejects_unsafe_paths_and_roundtrips():
     with pytest.raises(StorageError):
         save_bytes("../secrets.txt", b"nope")

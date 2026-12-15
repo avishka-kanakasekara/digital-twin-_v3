@@ -1,9 +1,40 @@
 import React, { useState } from 'react';
 import { Briefcase, ShieldCheck, Sparkles } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import type { AccessRole } from '../../lib/api';
 import './AuthPage.css';
 
 type Mode = 'login' | 'signup';
+
+const ACCOUNT_TYPES: {
+  value: AccessRole;
+  label: string;
+  hint: string;
+  departmentPlaceholder: string;
+  rolePlaceholder: string;
+}[] = [
+  {
+    value: 'employee',
+    label: 'Employee',
+    hint: 'Personal twin, career coach, gamification, and learning.',
+    departmentPlaceholder: 'Data',
+    rolePlaceholder: 'Analyst',
+  },
+  {
+    value: 'hr',
+    label: 'HR',
+    hint: 'Personal twin plus Organization Twin, succession, and workforce planning.',
+    departmentPlaceholder: 'Human Resources',
+    rolePlaceholder: 'HR Partner',
+  },
+  {
+    value: 'admin',
+    label: 'Admin',
+    hint: 'Full access including Organization Twin and Admin Settings.',
+    departmentPlaceholder: 'Administration',
+    rolePlaceholder: 'System Admin',
+  },
+];
 
 export const AuthPage: React.FC = () => {
   const { login, register } = useAuth();
@@ -11,10 +42,12 @@ export const AuthPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [accessRole, setAccessRole] = useState<AccessRole>('employee');
   const [department, setDepartment] = useState('');
   const [role, setRole] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const selectedAccountType = ACCOUNT_TYPES.find((item) => item.value === accessRole) ?? ACCOUNT_TYPES[0];
 
   const switchMode = (next: Mode) => {
     setMode(next);
@@ -47,6 +80,7 @@ export const AuthPage: React.FC = () => {
           password,
           department,
           role,
+          access_role: accessRole,
         });
       }
     } catch (err) {
@@ -107,10 +141,29 @@ export const AuthPage: React.FC = () => {
           </p>
 
           {mode === 'signup' && (
-            <label className="auth-field">
-              Full name
-              <input value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" placeholder="Your name" />
-            </label>
+            <>
+              <div className="auth-field">
+                <span>Account type</span>
+                <div className="auth-role-switch" role="radiogroup" aria-label="Account type">
+                  {ACCOUNT_TYPES.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={accessRole === option.value}
+                      onClick={() => setAccessRole(option.value)}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="auth-role-hint">{selectedAccountType.hint}</span>
+              </div>
+              <label className="auth-field">
+                Full name
+                <input value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" placeholder="Your name" />
+              </label>
+            </>
           )}
           <label className="auth-field">
             Email
@@ -130,11 +183,19 @@ export const AuthPage: React.FC = () => {
             <div className="auth-grid">
               <label className="auth-field">
                 Department
-                <input value={department} onChange={(e) => setDepartment(e.target.value)} placeholder="Data" />
+                <input
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  placeholder={selectedAccountType.departmentPlaceholder}
+                />
               </label>
               <label className="auth-field">
                 Role
-                <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Analyst" />
+                <input
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  placeholder={selectedAccountType.rolePlaceholder}
+                />
               </label>
             </div>
           )}

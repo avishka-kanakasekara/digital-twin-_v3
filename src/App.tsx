@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Dashboard } from './views/organization/Dashboard';
 import { EmployeeTwin } from './views/employee/EmployeeTwin';
@@ -14,7 +14,7 @@ import { StrategyRoleArchitect } from './views/organization/StrategyRoleArchitec
 import { SuccessionKnowledgeTransfer } from './views/organization/SuccessionKnowledgeTransfer';
 import { AdminSettings } from './views/admin/AdminSettings';
 import { SettingsProvider } from './context/SettingsContext';
-import { useAuth } from './contexts/AuthContext';
+import { canAccessOrgTwin, useAuth } from './contexts/AuthContext';
 import { AuthPage } from './views/auth/AuthPage';
 
 function App() {
@@ -22,29 +22,33 @@ function App() {
   if (!ready) return <div className="auth-boot">Checking your session…</div>;
   if (!user) return <AuthPage />;
 
+  const orgTwinAllowed = canAccessOrgTwin(user);
+  const requireOrgTwin = (element: React.ReactElement) =>
+    orgTwinAllowed ? element : <Navigate to="/employee-twin" replace />;
+
   return (
     <SettingsProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Layout />}>
-            <Route index element={<Dashboard />} />
+            <Route index element={requireOrgTwin(<Dashboard />)} />
             <Route path="employee-twin" element={<EmployeeTwin />} />
             <Route path="career-coach" element={<CareerCoach />} />
             <Route path="gamification-hub" element={<GamificationHub />} />
             <Route path="learning-hub" element={<LearningHub />} />
-            <Route path="radar" element={<WorkforcePlanning initialTab="radar" />} />
-            <Route path="simulator" element={<OrgSimulator />} />
-            <Route path="workforce" element={<WorkforcePlanning />} />
-            <Route path="team-builder" element={<TeamAssemblyStudio />} />
-            <Route path="team-assembly" element={<TeamAssemblyStudio />} />
-            <Route path="team assembly" element={<TeamAssemblyStudio />} />
-            <Route path="talent-marketplace" element={<TalentMarketplace />} />
-            <Route path="role-architect" element={<RoleArchitectStudio />} />
-            <Route path="role%20architect" element={<RoleArchitectStudio />} />
-            <Route path="role architect" element={<RoleArchitectStudio />} />
-            <Route path="strategy-architect" element={<StrategyRoleArchitect />} />
-            <Route path="succession" element={<SuccessionKnowledgeTransfer />} />
-            <Route path="admin/settings" element={<AdminSettings />} />
+            <Route path="radar" element={requireOrgTwin(<WorkforcePlanning initialTab="radar" />)} />
+            <Route path="simulator" element={requireOrgTwin(<OrgSimulator />)} />
+            <Route path="workforce" element={requireOrgTwin(<WorkforcePlanning />)} />
+            <Route path="team-builder" element={requireOrgTwin(<TeamAssemblyStudio />)} />
+            <Route path="team-assembly" element={requireOrgTwin(<TeamAssemblyStudio />)} />
+            <Route path="team assembly" element={requireOrgTwin(<TeamAssemblyStudio />)} />
+            <Route path="talent-marketplace" element={requireOrgTwin(<TalentMarketplace />)} />
+            <Route path="role-architect" element={requireOrgTwin(<RoleArchitectStudio />)} />
+            <Route path="role%20architect" element={requireOrgTwin(<RoleArchitectStudio />)} />
+            <Route path="role architect" element={requireOrgTwin(<RoleArchitectStudio />)} />
+            <Route path="strategy-architect" element={requireOrgTwin(<StrategyRoleArchitect />)} />
+            <Route path="succession" element={requireOrgTwin(<SuccessionKnowledgeTransfer />)} />
+            <Route path="admin/settings" element={requireOrgTwin(<AdminSettings />)} />
           </Route>
         </Routes>
       </BrowserRouter>

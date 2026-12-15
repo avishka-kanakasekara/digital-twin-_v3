@@ -77,7 +77,7 @@ export const AtRiskRadar: React.FC = () => {
           
           {/* Left: Title */}
           <div className="flex items-center gap-2 shrink-0">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap">
+            <h1 className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
               At-Risk Radar & Interventions
             </h1>
           </div>

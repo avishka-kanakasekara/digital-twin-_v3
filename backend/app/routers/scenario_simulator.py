@@ -28,7 +28,29 @@ class CustomSimulationRequest(BaseModel):
     reskilling_rate: Optional[float] = None
     attrition_rate: Optional[float] = None
     hiring_rate: Optional[float] = None
+    offshoring_rate: Optional[float] = None
+    wage_inflation: Optional[float] = None
+    headcount_delta_pct: Optional[float] = None
+    org_unit_id: Optional[str] = None
+    horizon_start_fy: Optional[str] = None
+    horizon_end_fy: Optional[str] = None
     ramp_profile: Optional[str] = "Linear"
+
+
+class ScenarioCreateRequest(BaseModel):
+    scenario_name: str
+    scenario_type: str = "Automation"
+    org_unit_id: str = "OU-004"
+    horizon_start_fy: str = "FY26"
+    horizon_end_fy: str = "FY28"
+    automation_share: float = 0.25
+    reskilling_rate: float = 0.10
+    attrition_rate: float = 0.08
+    hiring_rate: float = 0.05
+    ramp_profile: str = "Linear"
+    opex_ceiling_lkr: Optional[int] = None
+    hiring_capacity_per_year: Optional[int] = 8
+    reskilling_capacity_per_year: Optional[int] = 10
 
 
 class PromoteScenarioRequest(BaseModel):
@@ -67,12 +89,35 @@ def freeze_snapshot(req: FreezeSnapshotRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
 
+@router.get("/org-units")
+def list_org_units():
+    """Return active organization units and snapshot baselines."""
+    return scenario_service.get_org_units()
+
+
 @router.get("")
 def list_scenarios(org_unit_id: Optional[str] = None):
     """
     3.2 Scenario Record: Fetch all scenarios optionally filtered by org_unit_id.
     """
     return scenario_service.get_scenarios(org_unit_id=org_unit_id)
+
+
+@router.post("", status_code=201)
+def create_scenario(req: ScenarioCreateRequest):
+    """Create and persist a new workforce scenario."""
+    try:
+        return scenario_service.create_scenario(req.model_dump())
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.delete("/{scenario_id}")
+def delete_scenario(scenario_id: str):
+    """Delete a persisted workforce scenario."""
+    if not scenario_service.delete_scenario(scenario_id):
+        raise HTTPException(status_code=404, detail=f"Scenario {scenario_id} not found")
+    return {"deleted": scenario_id}
 
 
 @router.get("/comparison/all")

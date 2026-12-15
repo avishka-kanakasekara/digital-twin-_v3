@@ -63,7 +63,7 @@
     "covered_bin_22",
     "covered_bin_23"
   ],
-  "trained_at": "2026-10-13T15:21:53+00:00",
+  "trained_at": "2026-12-15T12:43:38+00:00",
   "rows": 1800,
   "split": "60/20/20 train/validation/test. Validation mean absolute error selected the model. The test split was not used for selection.",
   "validation": {
@@ -72,13 +72,13 @@
       "r2": 0.815
     },
     "random_forest": {
-      "mae": 4.3772,
+      "mae": 4.3776,
       "r2": 0.8171
     }
   },
-  "selected_because": "Lowest validation mean absolute error (4.3772).",
+  "selected_because": "Lowest validation mean absolute error (4.3776).",
   "test_metrics_not_used_for_selection": {
-    "mae": 4.4026,
+    "mae": 4.4025,
     "r2": 0.8115
   },
   "baseline_validation_mae": 10.8245,

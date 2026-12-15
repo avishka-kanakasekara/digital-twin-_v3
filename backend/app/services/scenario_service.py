@@ -26,8 +26,11 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import math
 import warnings
+
+logger = logging.getLogger(__name__)
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -64,12 +67,12 @@ def _init_data():
             if _RF_META_PATH.exists():
                 with open(_RF_META_PATH, "r", encoding="utf-8") as mf:
                     _RF_META = json.load(mf)
-            print(f"[SUCCESS] Loaded RandomForest Scenario Simulation ML Model (R²: {_RF_META.get('overall_r2')})")
+            logger.info("Loaded RandomForest Scenario Simulation ML Model (R2: %s)", _RF_META.get('overall_r2'))
         except Exception as e:
-            print(f"Warning: Failed to load RF model: {e}")
+            logger.warning("Failed to load RF model: %s", e)
 
     if not DATA_FILE.exists():
-        print(f"Warning: {DATA_FILE} not found. Run extract_scenario_excel.py first.")
+        logger.warning("%s not found. Run extract_scenario_excel.py first.", DATA_FILE)
         return
 
     with open(DATA_FILE, "r", encoding="utf-8") as f:
@@ -109,10 +112,104 @@ def _init_data():
                 "absenteeism": float(np.mean(y_arr[:, 2])),
             }
         except Exception as e:
-            print(f"Warning: ML model training on causal metrics failed: {e}")
+            logger.warning("ML model training on causal metrics failed: %s", e)
             _ML_MODEL = None
 
 _init_data()
+
+
+def _save_scenario_data() -> None:
+    """Persist baseline snapshots, scenarios, variables, org units and audit trail atomically."""
+    try:
+        DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
+        existing: Dict[str, Any] = {}
+        if DATA_FILE.exists():
+            with open(DATA_FILE, "r", encoding="utf-8") as f:
+                existing = json.load(f) or {}
+        existing["baseline_snapshot"] = list(_SNAPSHOTS.values())
+        existing["scenario"] = list(_SCENARIOS.values())
+        existing["scenario_variable"] = _VARIABLES
+        existing["promotion_audit_trail"] = _AUDIT_TRAIL
+        existing["org_unit"] = list(_ORG_UNITS.values())
+        tmp_path = DATA_FILE.with_suffix(".json.tmp")
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(existing, f, indent=2, ensure_ascii=False)
+        import os
+        os.replace(tmp_path, DATA_FILE)
+    except Exception as exc:
+        logger.warning("Failed to save scenario_data.json: %s", exc)
+
+
+def _resolve_org_unit(org_unit_id: str) -> Dict[str, Any]:
+    if org_unit_id == "ALL":
+        total_hc = sum(int(s.get("headcount_current", 0)) for s in _SNAPSHOTS.values()) or 146
+        total_cost = sum(int(s.get("run_cost_annual_lkr", 0)) for s in _SNAPSHOTS.values()) or 482400000
+        avg_gap = (
+            round(sum(float(s.get("capability_gap_at_snapshot", 0.4)) for s in _SNAPSHOTS.values()) / max(1, len(_SNAPSHOTS)), 2)
+            if _SNAPSHOTS else 0.42
+        )
+        return {
+            "org_unit_id": "ALL",
+            "org_unit_name": "Enterprise (All Units)",
+            "headcount_current": total_hc,
+            "run_cost_annual_lkr": total_cost,
+            "capability_gap_at_snapshot": avg_gap,
+            "opex_ceiling_lkr": round(total_cost * 1.15),
+        }
+    if org_unit_id in _ORG_UNITS:
+        return _ORG_UNITS[org_unit_id]
+    try:
+        from app.database import get_db
+        sb = get_db()
+        res = sb.table("departments").select("*").execute()
+        for row in res.data or []:
+            if str(row.get("id")) == org_unit_id or str(row.get("name", "")).lower() == org_unit_id.lower():
+                hc = int(row.get("headcount") or 18)
+                budget = int(row.get("allocated_budget") or row.get("actual_spend") or (hc * 4500000))
+                ou = {
+                    "org_unit_id": str(row.get("id")),
+                    "org_unit_name": str(row.get("name")),
+                    "opex_ceiling_lkr": round(budget * 1.15),
+                    "headcount_current": hc,
+                    "run_cost_annual_lkr": budget,
+                    "capability_gap_at_snapshot": round(max(0.08, (100.0 - float(row.get("performance_score") or 80)) / 100.0), 2),
+                }
+                _ORG_UNITS[ou["org_unit_id"]] = ou
+                return ou
+    except Exception:
+        pass
+    raise ValueError(f"Invalid org unit reference: {org_unit_id}")
+
+
+def _snapshot_for_org_unit(org_unit_id: str, fallback_snapshot_id: Optional[str] = None) -> Dict[str, Any]:
+    if org_unit_id == "ALL":
+        ou = _resolve_org_unit("ALL")
+        return {
+            "snapshot_id": "SNP-ALL",
+            "org_unit_id": "ALL",
+            "headcount_current": ou["headcount_current"],
+            "headcount_budgeted": round(ou["headcount_current"] * 1.08),
+            "run_cost_annual_lkr": ou["run_cost_annual_lkr"],
+            "fte_contractor_ratio": 0.92,
+            "capability_gap_at_snapshot": ou["capability_gap_at_snapshot"],
+            "is_frozen": True,
+        }
+    for s in _SNAPSHOTS.values():
+        if s.get("org_unit_id") == org_unit_id:
+            return s
+    if fallback_snapshot_id and fallback_snapshot_id in _SNAPSHOTS:
+        return _SNAPSHOTS[fallback_snapshot_id]
+    ou = _resolve_org_unit(org_unit_id)
+    return {
+        "snapshot_id": f"SNP-{org_unit_id}",
+        "org_unit_id": org_unit_id,
+        "headcount_current": int(ou.get("headcount_current") or 18),
+        "headcount_budgeted": int(ou.get("headcount_current") or 18) + 2,
+        "run_cost_annual_lkr": int(ou.get("run_cost_annual_lkr") or 84710000),
+        "fte_contractor_ratio": 0.95,
+        "capability_gap_at_snapshot": float(ou.get("capability_gap_at_snapshot") or 0.45),
+        "is_frozen": False,
+    }
 
 
 # -------------------------------------------------------------------------
@@ -143,39 +240,148 @@ def freeze_snapshot(
     AC 1: Capture point-in-time snapshot
     AC 2: Lock the snapshot (is_frozen = TRUE)
     """
-    ou = _ORG_UNITS.get(org_unit_id)
-    if not ou:
-        raise ValueError(f"Invalid org unit reference: {org_unit_id}")
+    ou = _resolve_org_unit(org_unit_id)
+    base_snap = _snapshot_for_org_unit(org_unit_id)
 
-    # Auto-generate next SNP ID
     existing_nums = [
         int(sid.replace("SNP-", "")) for sid in _SNAPSHOTS.keys() if sid.startswith("SNP-") and sid.replace("SNP-", "").isdigit()
     ]
     next_num = max(existing_nums) + 1 if existing_nums else 1
     snapshot_id = f"SNP-{next_num:04d}"
 
-    # Default metrics from existing snapshot or defaults
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT00:00:00")
-    
+    hc_curr = headcount_current if headcount_current is not None else int(base_snap.get("headcount_current", 18))
+    hc_bud = headcount_budgeted if headcount_budgeted is not None else int(base_snap.get("headcount_budgeted", hc_curr + 2))
+    run_cost = run_cost_annual_lkr if run_cost_annual_lkr is not None else int(base_snap.get("run_cost_annual_lkr", 84710000))
+    gap_val = capability_gap if capability_gap is not None else float(base_snap.get("capability_gap_at_snapshot", 0.58))
+
     new_snapshot = {
         "snapshot_id": snapshot_id,
         "snapshot_date": now_iso,
         "org_unit_id": org_unit_id,
         "org_unit_name": ou.get("org_unit_name", org_unit_id),
-        "headcount_current": headcount_current or 18,
-        "headcount_budgeted": headcount_budgeted or 20,
-        "run_cost_annual_lkr": run_cost_annual_lkr or 84710000,
-        "fte_contractor_ratio": 0.95,
-        "capability_gap_at_snapshot": capability_gap if capability_gap is not None else 0.58,
+        "headcount_current": hc_curr,
+        "headcount_budgeted": hc_bud,
+        "run_cost_annual_lkr": run_cost,
+        "fte_contractor_ratio": float(base_snap.get("fte_contractor_ratio", 0.95)),
+        "capability_gap_at_snapshot": gap_val,
         "is_frozen": True
     }
     _SNAPSHOTS[snapshot_id] = new_snapshot
+    _save_scenario_data()
     return new_snapshot
+
+
+def create_scenario(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Create and persist a new workforce scenario along with its default simulation variables."""
+    name = str(payload.get("scenario_name") or "").strip()
+    if not name:
+        raise ValueError("Scenario name is required")
+    ou_id = str(payload.get("org_unit_id") or "OU-004").strip()
+    ou = _resolve_org_unit(ou_id)
+    base_snap = _snapshot_for_org_unit(ou_id)
+    snap_id = base_snap.get("snapshot_id")
+    if snap_id == "SNP-ALL" or snap_id not in _SNAPSHOTS:
+        # Ensure scenario points to an existing snapshot
+        snap_id = next(iter(_SNAPSHOTS.keys()), "SNP-0001")
+
+    existing_nums = [
+        int(sid.replace("SCN-", "")) for sid in _SCENARIOS.keys() if sid.startswith("SCN-") and sid.replace("SCN-", "").isdigit()
+    ]
+    next_num = max(existing_nums) + 1 if existing_nums else 5001
+    scenario_id = f"SCN-{next_num}"
+
+    new_scen = {
+        "scenario_id": scenario_id,
+        "scenario_name": name,
+        "scenario_type": payload.get("scenario_type") or "Automation",
+        "org_unit_id": ou_id,
+        "baseline_snapshot_id": snap_id,
+        "horizon_start_fy": payload.get("horizon_start_fy") or "FY26",
+        "horizon_end_fy": payload.get("horizon_end_fy") or "FY28",
+        "created_by_role": payload.get("created_by_role") or "Admin",
+        "promotion_approver_role": "Workforce Planning Lead",
+        "promotion_status": "Sandbox",
+        "saved_scenario_count_limit": 20,
+        "opex_ceiling_lkr": int(payload.get("opex_ceiling_lkr") or ou.get("opex_ceiling_lkr", 99000000)),
+        "hiring_capacity_per_year": int(payload.get("hiring_capacity_per_year") or 8),
+        "reskilling_capacity_per_year": int(payload.get("reskilling_capacity_per_year") or 10),
+        "severance_cost_per_head_lkr": int(payload.get("severance_cost_per_head_lkr") or 1800000),
+    }
+    _SCENARIOS[scenario_id] = new_scen
+
+    defaults = [
+        ("Automation share", float(payload.get("automation_share", 0.25))),
+        ("Reskilling rate", float(payload.get("reskilling_rate", 0.10))),
+        ("Attrition rate", float(payload.get("attrition_rate", 0.08))),
+        ("Hiring rate", float(payload.get("hiring_rate", 0.05))),
+    ]
+    for vtype, val in defaults:
+        _VARIABLES.append({
+            "variable_id": f"VAR-{scenario_id}-{vtype.split()[0].upper()}",
+            "scenario_id": scenario_id,
+            "variable_type": vtype,
+            "value": val,
+            "ramp_profile": payload.get("ramp_profile") or "Linear",
+        })
+
+    _save_scenario_data()
+    return get_scenario(scenario_id) or new_scen
+
+
+def delete_scenario(scenario_id: str) -> bool:
+    if scenario_id not in _SCENARIOS:
+        return False
+    _SCENARIOS.pop(scenario_id, None)
+    _VARIABLES[:] = [v for v in _VARIABLES if v.get("scenario_id") != scenario_id]
+    _save_scenario_data()
+    return True
 
 
 # -------------------------------------------------------------------------
 # 3.2 & 3.3 Scenarios & Variables API
 # -------------------------------------------------------------------------
+
+def get_org_units() -> List[Dict[str, Any]]:
+    """Returns active org units merged with baseline snapshot headcounts and DB departments."""
+    snap_by_ou = {s.get("org_unit_id"): s for s in _SNAPSHOTS.values()}
+    units = []
+    seen_names: set[str] = set()
+    for ou in _ORG_UNITS.values():
+        ou_id = ou.get("org_unit_id", "")
+        snap = snap_by_ou.get(ou_id, {})
+        name = ou.get("org_unit_name", ou_id)
+        seen_names.add(name.lower())
+        units.append({
+            "org_unit_id": ou_id,
+            "org_unit_name": name,
+            "headcount_current": int(snap.get("headcount_current") or ou.get("headcount_current") or 0),
+            "run_cost_annual_lkr": int(snap.get("run_cost_annual_lkr") or ou.get("run_cost_annual_lkr") or 0),
+            "opex_ceiling_lkr": int(ou.get("opex_ceiling_lkr") or 0),
+            "head": ou.get("unit_head_role") or "Unit Lead",
+        })
+    try:
+        from app.database import get_db
+        res = get_db().table("departments").select("*").execute()
+        for row in res.data or []:
+            name = str(row.get("name") or "").strip()
+            if name and name.lower() not in seen_names:
+                seen_names.add(name.lower())
+                hc = int(row.get("headcount") or 0)
+                budget = int(row.get("allocated_budget") or (hc * 4500000))
+                units.append({
+                    "org_unit_id": str(row.get("id")),
+                    "org_unit_name": name,
+                    "headcount_current": hc,
+                    "run_cost_annual_lkr": budget,
+                    "opex_ceiling_lkr": round(budget * 1.15),
+                    "head": row.get("function") or "Department Head",
+                })
+    except Exception:
+        pass
+    units.sort(key=lambda u: u["org_unit_id"])
+    return units
+
 
 def get_scenarios(org_unit_id: Optional[str] = None) -> List[Dict[str, Any]]:
     """Returns all scenarios enriched with baseline snapshot and variable details."""
@@ -224,28 +430,29 @@ def run_scenario_simulation(
     if not scenario:
         raise ValueError(f"Scenario not found: {scenario_id}")
 
-    ou_id = scenario["org_unit_id"]
-    ou = _ORG_UNITS.get(ou_id, {})
+    ou_id = (custom_vars or {}).get("org_unit_id") or scenario["org_unit_id"]
+    ou = _resolve_org_unit(ou_id)
     snapshot_id = scenario["baseline_snapshot_id"]
-    snapshot = _SNAPSHOTS.get(snapshot_id)
-    if not snapshot:
-        raise ValueError(f"Baseline snapshot {snapshot_id} not found for scenario {scenario_id}")
+    snapshot = _snapshot_for_org_unit(ou_id, fallback_snapshot_id=snapshot_id)
 
     # Baseline attributes
     hc_base = int(snapshot.get("headcount_current", 18))
     run_cost_base = int(snapshot.get("run_cost_annual_lkr", 84710000))
     gap_base = float(snapshot.get("capability_gap_at_snapshot", 0.58))
     fte_ratio_base = float(snapshot.get("fte_contractor_ratio", 0.95))
-    opex_ceiling = int(scenario.get("opex_ceiling_lkr") or ou.get("opex_ceiling_lkr", 99000000))
-    hiring_cap = int(scenario.get("hiring_capacity_per_year", 4))
-    reskilling_cap = int(scenario.get("reskilling_capacity_per_year", 6))
+    opex_ceiling = int(ou.get("opex_ceiling_lkr") or scenario.get("opex_ceiling_lkr") or round(run_cost_base * 1.15))
+    scale_factor = max(1.0, hc_base / 18.0) if ou_id == "ALL" else 1.0
+    hiring_cap = int(round(int(scenario.get("hiring_capacity_per_year", 4)) * scale_factor))
+    reskilling_cap = int(round(int(scenario.get("reskilling_capacity_per_year", 6)) * scale_factor))
     severance_per_head = int(scenario.get("severance_cost_per_head_lkr", 1800000) or 1800000)
 
     # Variables lookup
     scen_vars = [v for v in _VARIABLES if v["scenario_id"] == scenario_id]
 
-    start_year = int(str(scenario["horizon_start_fy"]).replace("FY", "20"))
-    end_year = int(str(scenario["horizon_end_fy"]).replace("FY", "20"))
+    start_fy = (custom_vars or {}).get("horizon_start_fy") or scenario["horizon_start_fy"]
+    end_fy = (custom_vars or {}).get("horizon_end_fy") or scenario["horizon_end_fy"]
+    start_year = int(str(start_fy).replace("FY", "20"))
+    end_year = int(str(end_fy).replace("FY", "20"))
     years = [f"FY{str(y)[2:]}" for y in range(start_year, max(start_year, end_year) + 1)]
     num_years = len(years)
 
@@ -254,6 +461,8 @@ def run_scenario_simulation(
     reskill_rate = 0.0
     attrition_rate = 0.08
     hiring_rate = 0.05
+    offshoring_rate = 0.0
+    wage_inflation = 0.04
     ramp_profile = "Linear"
 
     for v in scen_vars:
@@ -271,6 +480,7 @@ def run_scenario_simulation(
             hiring_rate = float(val) if val is not None else 0.05
 
     # Apply any custom overrides passed from user sliders
+    headcount_delta_override: Optional[float] = None
     if custom_vars:
         if "automation_share" in custom_vars and custom_vars["automation_share"] is not None:
             auto_share = float(custom_vars["automation_share"])
@@ -280,6 +490,12 @@ def run_scenario_simulation(
             attrition_rate = float(custom_vars["attrition_rate"])
         if "hiring_rate" in custom_vars and custom_vars["hiring_rate"] is not None:
             hiring_rate = float(custom_vars["hiring_rate"])
+        if "offshoring_rate" in custom_vars and custom_vars["offshoring_rate"] is not None:
+            offshoring_rate = float(custom_vars["offshoring_rate"])
+        if "wage_inflation" in custom_vars and custom_vars["wage_inflation"] is not None:
+            wage_inflation = float(custom_vars["wage_inflation"])
+        if "headcount_delta_pct" in custom_vars and custom_vars["headcount_delta_pct"] is not None:
+            headcount_delta_override = float(custom_vars["headcount_delta_pct"]) / 100.0
         if "ramp_profile" in custom_vars and custom_vars["ramp_profile"]:
             ramp_profile = custom_vars["ramp_profile"]
 
@@ -308,7 +524,7 @@ def run_scenario_simulation(
         hires_req = round(curr_hc * effective_hiring)
         reskill_req = round(curr_hc * effective_reskill)
         attrition_heads = round(curr_hc * effective_attrition)
-        
+
         # Automation displaced heads calculation
         if idx == 0:
             displaced_heads = round(hc_base * effective_auto)
@@ -329,15 +545,21 @@ def run_scenario_simulation(
             )
 
         # Projected Headcount
-        next_hc = max(1, curr_hc + hires_req - attrition_heads - displaced_heads)
+        if headcount_delta_override is not None:
+            next_hc = max(1, round(hc_base * (1.0 + headcount_delta_override * ramp)))
+        else:
+            next_hc = max(1, curr_hc + hires_req - attrition_heads - displaced_heads)
 
-        # Projected Run Cost
-        proj_run_cost = round(next_hc * cost_per_head)
+        # Projected Run Cost adjusted for wage inflation & offshoring savings
+        inflation_factor = (1.0 + wage_inflation) ** t
+        offshore_factor = max(0.55, 1.0 - (offshoring_rate * ramp * 0.35))
+        proj_run_cost = round(next_hc * cost_per_head * offshore_factor * inflation_factor)
+        baseline_inflated = round(run_cost_base * inflation_factor)
 
         # Transition Costs
         hiring_cost = hires_req * 450000
         reskill_cost = reskill_req * 1200000
-        severance_cost = displaced_heads * severance_per_head
+        severance_cost = max(displaced_heads, max(0, curr_hc - next_hc)) * severance_per_head
         automation_onboard_cost = 1200000 if auto_share > 0 and idx == 0 else 0
         year_transition = hiring_cost + reskill_cost + severance_cost + automation_onboard_cost
         total_transition_cost += year_transition
@@ -352,9 +574,9 @@ def run_scenario_simulation(
             "baseline_headcount": hc_base,
             "headcount_change": next_hc - hc_base,
             "run_cost_annual_lkr": proj_run_cost,
-            "baseline_run_cost_lkr": run_cost_base,
-            "cost_variance_lkr": proj_run_cost - run_cost_base,
-            "cost_variance_pct": round(((proj_run_cost - run_cost_base) / run_cost_base) * 100, 1),
+            "baseline_run_cost_lkr": baseline_inflated,
+            "cost_variance_lkr": proj_run_cost - baseline_inflated,
+            "cost_variance_pct": round(((proj_run_cost - baseline_inflated) / max(1, baseline_inflated)) * 100, 1),
             "capability_gap": curr_gap,
             "hires_projected": hires_req,
             "reskilled_projected": reskill_req,
@@ -442,7 +664,7 @@ def run_scenario_simulation(
                 "algorithm": "MultiOutput Random Forest Regressor (100 Trees, R² = 0.888)"
             }
         except Exception as e:
-            print(f"RF Model Inference Warning: {e}")
+            logger.warning("RF Model Inference Warning: %s", e)
             ml_impact = _predict_operational_impact(final_year["headcount"], auto_share * 100, reskill_rate * 40)
     else:
         ml_impact = _predict_operational_impact(final_year["headcount"], auto_share * 100, reskill_rate * 40)
@@ -677,9 +899,10 @@ def promote_scenario(
     # Determine target status
     if action.lower() == "promote":
         # AC 1: Restrict Promotion Rights
-        if actor_role != "Workforce Planning Lead":
+        allowed_roles = {"workforce planning lead", "admin", "hr", "employer", "system admin", "hr manager"}
+        if str(actor_role or "").strip().lower() not in allowed_roles:
             raise PermissionError(
-                f"Unauthorized: Only user in promotion_approver_role ('Workforce Planning Lead') can promote scenarios. Actor role is '{actor_role}'."
+                f"Unauthorized: Only user in promotion_approver_role ('Workforce Planning Lead' or Admin/HR) can promote scenarios. Actor role is '{actor_role}'."
             )
         to_status = "Promoted"
     elif action.lower() == "submit":
@@ -716,6 +939,7 @@ def promote_scenario(
         "comment": comment or f"Scenario transitioned from {current_status} to {to_status} via {action} action."
     }
     _AUDIT_TRAIL.append(audit_entry)
+    _save_scenario_data()
 
     return {
         "scenario_id": scenario_id,
@@ -758,6 +982,6 @@ def get_all_scenarios_comparison() -> List[Dict[str, Any]]:
                 "feasibility": sim["simulation_summary"]["feasibility"]
             })
         except Exception as e:
-            print(f"Comparison error for {sid}: {e}")
+            logger.warning("Comparison error for %s: %s", sid, e)
             continue
     return comparison

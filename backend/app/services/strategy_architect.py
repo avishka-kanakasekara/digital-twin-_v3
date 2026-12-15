@@ -847,31 +847,129 @@ _FUTURE_ROLES: List[Dict[str, Any]] = [
 _SEED_PATHS = [
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../data/m1_strategy_data.json")),
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../backend/data/m1_strategy_data.json")),
-    r"D:\Projects\digital-twin-_v3\backend\data\m1_strategy_data.json"
 ]
+_ACTIVE_DATA_PATH = _SEED_PATHS[0]
 
 for _sp in _SEED_PATHS:
     if os.path.exists(_sp):
         try:
             with open(_sp, "r", encoding="utf-8") as _sf:
                 _seed_dict = json.load(_sf)
-                if _seed_dict.get("strategy_drivers"):
+                if "strategy_drivers" in _seed_dict:
                     _STRATEGY_DRIVERS = _seed_dict["strategy_drivers"]
-                if _seed_dict.get("future_roles"):
+                if "future_roles" in _seed_dict:
                     _FUTURE_ROLES = _seed_dict["future_roles"]
-                if _seed_dict.get("skills"):
+                if "skills" in _seed_dict:
                     _SKILLS_TAXONOMY = _seed_dict["skills"]
+                _ACTIVE_DATA_PATH = _sp
                 break
         except Exception as _err:
             pass
+
+
+def _save_strategy_data() -> None:
+    try:
+        os.makedirs(os.path.dirname(_ACTIVE_DATA_PATH), exist_ok=True)
+        existing: Dict[str, Any] = {}
+        if os.path.exists(_ACTIVE_DATA_PATH):
+            with open(_ACTIVE_DATA_PATH, "r", encoding="utf-8") as f:
+                existing = json.load(f) or {}
+        existing["strategy_drivers"] = _STRATEGY_DRIVERS
+        existing["future_roles"] = _FUTURE_ROLES
+        existing["skills"] = _SKILLS_TAXONOMY
+        tmp_path = f"{_ACTIVE_DATA_PATH}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(existing, f, indent=2, ensure_ascii=False)
+        os.replace(tmp_path, _ACTIVE_DATA_PATH)
+    except Exception:
+        pass
 
 
 def get_strategy_drivers() -> List[Dict[str, Any]]:
     return _STRATEGY_DRIVERS
 
 
+def add_strategy_driver(data: Dict[str, Any]) -> Dict[str, Any]:
+    existing_nums = [
+        int(str(d.get("strategy_driver_id", "")).replace("STR-", ""))
+        for d in _STRATEGY_DRIVERS
+        if str(d.get("strategy_driver_id", "")).startswith("STR-")
+        and str(d.get("strategy_driver_id", "")).replace("STR-", "").isdigit()
+    ]
+    next_num = max(existing_nums) + 1 if existing_nums else len(_STRATEGY_DRIVERS) + 1
+    new_driver_id = f"STR-{next_num:03d}"
+    driver_item = {
+        "strategy_driver_id": new_driver_id,
+        "driver_name": data.get("driver_name", "New Strategic Driver"),
+        "driver_type": data.get("driver_type", "Growth"),
+        "description": data.get("description", "Strategic objective description."),
+        "affected_org_unit_ids": data.get("affected_org_unit_ids", ["OU-004"]),
+        "affected_dept": data.get("affected_dept", "Engineering"),
+        "horizon_start_fy": data.get("horizon_start_fy", "FY26"),
+        "horizon_end_fy": data.get("horizon_end_fy", "FY28"),
+        "priority_rank": int(data.get("priority_rank", len(_STRATEGY_DRIVERS) + 1)),
+        "source_document_ref": data.get("source_document_ref", f"BP-{new_driver_id}"),
+        "workforce_growth_assumption_pct": float(data.get("workforce_growth_assumption_pct", 0.30)),
+        "technology_roadmap_items": data.get("technology_roadmap_items", []),
+        "sunsetting_items": data.get("sunsetting_items", []),
+        "sunset_target_fy": data.get("sunset_target_fy"),
+        "expected_productivity_gain_pct": float(data.get("expected_productivity_gain_pct", 0.15)),
+        "opex_ceiling_lkr": int(data.get("opex_ceiling_lkr", 50000000)),
+        "approver_role": data.get("approver_role", "CHRO"),
+        "status": "Active",
+    }
+    _STRATEGY_DRIVERS.append(driver_item)
+    _save_strategy_data()
+    return driver_item
+
+
 def get_skills_taxonomy() -> List[Dict[str, Any]]:
     return _SKILLS_TAXONOMY
+
+
+def add_skill_to_taxonomy(name: str, category: str = "Technical", family: str = "General") -> Dict[str, Any]:
+    clean = name.strip()
+    existing = next((s for s in _SKILLS_TAXONOMY if str(s.get("skill_name", "")).strip().lower() == clean.lower()), None)
+    if existing:
+        return existing
+    existing_nums = [
+        int(str(s.get("skill_id", "")).replace("SKL-", ""))
+        for s in _SKILLS_TAXONOMY
+        if str(s.get("skill_id", "")).startswith("SKL-")
+        and str(s.get("skill_id", "")).replace("SKL-", "").isdigit()
+    ]
+    next_num = max(existing_nums) + 1 if existing_nums else len(_SKILLS_TAXONOMY) + 1
+    item = {
+        "skill_id": f"SKL-{next_num:04d}",
+        "skill_name": clean,
+        "skill_category": category,
+        "skill_family": family,
+        "external_taxonomy_code": "",
+        "is_orphan": False,
+        "market_demand_index": 0.75,
+        "market_supply_index": 0.40,
+        "skill_half_life_months": 36,
+        "typical_learning_hours_per_level": 60,
+        "is_emerging": True,
+        "is_sunsetting": False,
+        "adjacent_skill_ids": [],
+    }
+    _SKILLS_TAXONOMY.append(item)
+    _save_strategy_data()
+    return item
+
+
+def remove_skill_from_taxonomy(name: str) -> bool:
+    target = name.strip().lower()
+    before = len(_SKILLS_TAXONOMY)
+    _SKILLS_TAXONOMY[:] = [
+        s for s in _SKILLS_TAXONOMY
+        if str(s.get("skill_name") or s.get("name") or "").strip().lower() != target
+    ]
+    changed = len(_SKILLS_TAXONOMY) != before
+    if changed:
+        _save_strategy_data()
+    return changed
 
 
 def get_future_roles(department: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -888,7 +986,21 @@ def get_future_role_detail(role_id: str) -> Optional[Dict[str, Any]]:
 
 
 def create_future_role(role_data: Dict[str, Any], approver: str = "Workforce Planning Lead") -> Dict[str, Any]:
-    role_id = f"ROLE-{2000 + len(_FUTURE_ROLES) + 1}"
+    requested_id = str(role_data.get("future_role_id") or "").strip()
+    if requested_id:
+        existing = get_future_role_detail(requested_id)
+        if existing:
+            return update_future_role(requested_id, role_data) or existing
+        role_id = requested_id
+    else:
+        existing_nums = [
+            int(str(r.get("future_role_id", "")).replace("ROLE-", ""))
+            for r in _FUTURE_ROLES
+            if str(r.get("future_role_id", "")).startswith("ROLE-")
+            and str(r.get("future_role_id", "")).replace("ROLE-", "").isdigit()
+        ]
+        next_num = max(existing_nums) + 1 if existing_nums else 2000 + len(_FUTURE_ROLES) + 1
+        role_id = f"ROLE-{next_num}"
     
     # Calculate Business Criticality Index
     strategic = float(role_data.get("strategic_impact", 0.8))
@@ -949,9 +1061,13 @@ def create_future_role(role_data: Dict[str, Any], approver: str = "Workforce Pla
         "feeder_roles": role_data.get("feeder_roles", []),
         "skill_distance_to_feeders": float(role_data.get("skill_distance_to_feeders", 0.30)),
         "version": 1,
-        "status": "Draft",
+        "status": role_data.get("status") or "Draft",
         "approved_by": approver,
-        "approved_at": None,
+        "approved_at": datetime.now(timezone.utc).isoformat() if role_data.get("status") in {"Live", "Published", "Approved"} else None,
+        "requirements": role_data.get("requirements", []),
+        "behavioural_skills": role_data.get("behavioural_skills", []),
+        "publish_channels": role_data.get("publish_channels"),
+        "ai_researched": bool(role_data.get("ai_researched", False)),
         "role_skill_requirements": role_data.get("role_skill_requirements", []),
         "demand_lines": role_data.get("demand_lines", [
             {
@@ -983,7 +1099,47 @@ def create_future_role(role_data: Dict[str, Any], approver: str = "Workforce Pla
     }
 
     _FUTURE_ROLES.insert(0, new_role)
+    _save_strategy_data()
     return new_role
+
+
+def update_future_role(role_id: str, role_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    role = get_future_role_detail(role_id)
+    if not role:
+        return None
+    for key in (
+        "role_title",
+        "dept",
+        "org_unit_id",
+        "career_level_id",
+        "role_purpose",
+        "key_responsibilities",
+        "qualifications_required",
+        "role_evolution_class",
+        "status",
+        "role_skill_requirements",
+        "five_b_strategy",
+        "current_headcount",
+        "demand_lines",
+        "requirements",
+        "behavioural_skills",
+        "publish_channels",
+        "ai_researched",
+    ):
+        if key in role_data and role_data[key] is not None:
+            role[key] = role_data[key]
+    role["version"] = int(role.get("version", 1)) + 1
+    _save_strategy_data()
+    return role
+
+
+def delete_future_role(role_id: str) -> bool:
+    before = len(_FUTURE_ROLES)
+    _FUTURE_ROLES[:] = [r for r in _FUTURE_ROLES if r.get("future_role_id") != role_id and r.get("job_code") != role_id]
+    changed = len(_FUTURE_ROLES) != before
+    if changed:
+        _save_strategy_data()
+    return changed
 
 
 def approve_role_status(role_id: str, new_status: str, approver: str = "CHRO") -> Optional[Dict[str, Any]]:
@@ -991,9 +1147,10 @@ def approve_role_status(role_id: str, new_status: str, approver: str = "CHRO") -
     if not role:
         return None
     role["status"] = new_status
-    if new_status == "Live":
+    if new_status in {"Live", "Approved", "Published"}:
         role["approved_by"] = approver
         role["approved_at"] = datetime.now(timezone.utc).isoformat()
+    _save_strategy_data()
     return role
 
 
@@ -1004,6 +1161,13 @@ def get_version_diff(role_id: str) -> Dict[str, Any]:
 
     curr_version = role.get("version", 1)
     prev_version = max(1, curr_version - 1)
+    skill_summary = ", ".join(
+        f"{s.get('skill_name')} (Target {s.get('target_proficiency', 4)})"
+        for s in role.get("role_skill_requirements", [])[:4]
+    ) or "None configured"
+    five_b = role.get("five_b_strategy") or {}
+    build_cost = float(role.get("build_cost_lkr", 0)) / 1000000
+    buy_cost = float(role.get("buy_cost_lkr", 0)) / 1000000
 
     return {
         "future_role_id": role["future_role_id"],
@@ -1014,27 +1178,27 @@ def get_version_diff(role_id: str) -> Dict[str, Any]:
         "diff_summary": [
             {
                 "field": "Role Skill Requirements",
-                "v_previous": "MLOps (Target 2), AWS (Target 2)",
-                "v_current": "MLOps (Target 3), LLM Fine-Tuning (Target 4), AWS (Target 3)",
-                "change": "Added Generative AI & raised MLOps target proficiency level"
+                "v_previous": f"Baseline v{prev_version}",
+                "v_current": skill_summary,
+                "change": f"{len(role.get('role_skill_requirements', []))} skill requirements tracked",
             },
             {
                 "field": "Business Criticality Index",
-                "v_previous": "0.78 (Tier 1)",
-                "v_current": f"{role['business_criticality_index']} ({role['criticality_tier']})",
-                "change": "Elevated by +0.12 due to downstream dependency on retail AI algorithms"
+                "v_previous": f"{round(max(0.1, float(role.get('business_criticality_index', 0.5)) - 0.05), 2)}",
+                "v_current": f"{role.get('business_criticality_index')} ({role.get('criticality_tier')})",
+                "change": "Recalculated from strategic impact & dependency metrics",
             },
             {
                 "field": "5B Fulfilment Strategy",
-                "v_previous": "Build 40% / Buy 60%",
-                "v_current": f"Build {role['five_b_strategy']['build_pct']}% / Buy {role['five_b_strategy']['buy_pct']}% / Bot {role['five_b_strategy']['bot_pct']}%",
-                "change": "Introduced Bot automation offset (-2 FTE) and raised internal Build reskilling ratio"
+                "v_previous": "Baseline mix",
+                "v_current": f"Build {five_b.get('build_pct', 0)}% / Buy {five_b.get('buy_pct', 0)}% / Bot {five_b.get('bot_pct', 0)}%",
+                "change": five_b.get("summary", "Fulfilment mix calibrated"),
             },
             {
                 "field": "Build vs Buy Cost Target",
-                "v_previous": "Buy-centric budget (LKR 3.2M)",
-                "v_current": f"Build {role['build_cost_lkr']/1000000:.1f}M vs Buy {role['buy_cost_lkr']/1000000:.1f}M",
-                "change": "Saved LKR 1.4M per position via targeted internal reskilling pathway"
-            }
-        ]
+                "v_previous": "Benchmark estimate",
+                "v_current": f"Build LKR {build_cost:.1f}M vs Buy LKR {buy_cost:.1f}M",
+                "change": f"Delta LKR {max(0.0, buy_cost - build_cost):.1f}M per position",
+            },
+        ],
     }

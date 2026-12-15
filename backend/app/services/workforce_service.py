@@ -19,9 +19,12 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import math
 import os
 import sys
+
+logger = logging.getLogger(__name__)
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -74,7 +77,7 @@ def _init_data():
     global _WORKFORCE_SUCCESSION, _CAPABILITY_GAPS, _WORKFORCE_RISK_SIGNALS, _CENTRAL_CONFIG
 
     if not DATA_FILE.exists():
-        print(f"Warning: {DATA_FILE} not found. Run extract_workforce_excel.py first.")
+        logger.warning("%s not found. Run extract_workforce_excel.py first.", DATA_FILE)
         return
 
     with open(DATA_FILE, "r", encoding="utf-8") as f:
@@ -235,7 +238,13 @@ def _init_data():
         rs["top_contributing_factors"] = factors
         _WORKFORCE_RISK_SIGNALS.append(rs)
 
-    print(f"Workforce Intelligence loaded: {len(_WORKFORCE_EMPLOYEES)} employees, {len(_WORKFORCE_SKILLS)} skills, {len(_CAPABILITY_GAPS)} capability gaps, {len(_WORKFORCE_RISK_SIGNALS)} risk signals.")
+    logger.info(
+        "Workforce Intelligence loaded: %d employees, %d skills, %d capability gaps, %d risk signals.",
+        len(_WORKFORCE_EMPLOYEES),
+        len(_WORKFORCE_SKILLS),
+        len(_CAPABILITY_GAPS),
+        len(_WORKFORCE_RISK_SIGNALS),
+    )
 
 # Run initial load on import
 _init_data()
@@ -378,7 +387,33 @@ def get_risk_signals(role_id: Optional[str] = None) -> List[Dict[str, Any]]:
     
     # Manager view only receives non-suppressed signals (confidence >= threshold)
     visible_signals = [s for s in signals if s.get("confidence_level", 1.0) >= suppression_thresh]
-    
+
+    # Enrich visible signals with trained At-Risk Random Forest ML model
+    if ML_AVAILABLE and visible_signals:
+        try:
+            emp_payload = [
+                {
+                    "id": s.get("employee_id", ""),
+                    "full_name": s.get("display_name", ""),
+                    "name": s.get("display_name", ""),
+                    "role": s.get("role_title", ""),
+                    "department": s.get("dept", ""),
+                    "twin_health": int(round(max(20.0, 100.0 - float(s.get("attrition_risk_score", 0.4)) * 80.0))),
+                    "tenure_years": float(s.get("tenure_years", 3.5)),
+                }
+                for s in visible_signals
+            ]
+            ml_preds = predict_attrition_risk(emp_payload)
+            ml_by_key = {p.get("employee_id"): p for p in ml_preds}
+            for s in visible_signals:
+                pred = ml_by_key.get(s.get("display_name")) or ml_by_key.get(s.get("employee_id"))
+                if pred:
+                    s["ml_flight_risk_score"] = pred.get("risk_score")
+                    s["ml_burnout_score"] = pred.get("burnout_probability")
+                    s["ml_model_used"] = "at_risk_rf_model"
+        except Exception as exc:
+            logger.warning("At-Risk ML enrichment skipped: %s", exc)
+
     # Sort with highest risk first
     return sorted(visible_signals, key=lambda x: x.get("attrition_risk_score", 0), reverse=True)
 

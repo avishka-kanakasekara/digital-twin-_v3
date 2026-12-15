@@ -17,6 +17,7 @@ class EmployeeCreate(BaseModel):
     initials: Optional[str] = None
     department: Optional[str] = None
     role: Optional[str] = None
+    access_role: Optional[str] = None
     team: Optional[str] = None
     manager_name: Optional[str] = None
     location: Optional[str] = None
@@ -38,6 +39,7 @@ class EmployeeUpdate(BaseModel):
     initials: Optional[str] = None
     department: Optional[str] = None
     role: Optional[str] = None
+    access_role: Optional[str] = None
     team: Optional[str] = None
     manager_name: Optional[str] = None
     location: Optional[str] = None
@@ -71,6 +73,7 @@ class EmployeeResponse(BaseModel):
     email: str
     department: Optional[str] = None
     role: Optional[str] = None
+    access_role: Optional[str] = None
     team: Optional[str] = None
     manager_name: Optional[str] = None
     location: Optional[str] = None

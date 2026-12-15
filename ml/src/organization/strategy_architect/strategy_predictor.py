@@ -66,7 +66,8 @@ class Strategy5BPredictor:
             try:
                 self.model = joblib.load(MODEL_PATH)
             except Exception as e:
-                print(f"Warning: Could not load 5B model from {MODEL_PATH}: {e}")
+                import logging
+                logging.getLogger(__name__).warning("Could not load 5B model from %s: %s", MODEL_PATH, e)
         if os.path.exists(META_PATH):
             try:
                 with open(META_PATH, "r", encoding="utf-8") as f:

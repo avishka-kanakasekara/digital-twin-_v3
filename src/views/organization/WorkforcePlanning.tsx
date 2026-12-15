@@ -9,25 +9,24 @@ import {
   ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, AreaChart, Area,
   PieChart, Pie, Cell
 } from 'recharts';
-import {
-  DEPT_COLORS,
-  EXP_COLORS
-} from '../../dummy/organization/workforcePlanningData';
 import api from '../../lib/api';
-import {
-  DEFAULT_SKILL_SHORTAGES,
-  DEFAULT_GAP_HEATMAP,
-  DEFAULT_CRITICAL_ROLES_AT_RISK,
-  DEFAULT_NET_GAP_DATA
-} from '../../dummy/organization/workforceIntelligenceDefaults';
 import { TwinChatModal } from '../../components/TwinChatModal';
 import { WorkforceProfileModal } from '../../components/WorkforceProfileModal';
+import { useSettings } from '../../context/SettingsContext';
+import { QuickAddDepartmentModal } from '../../components/QuickAddDepartmentModal';
+
+const CHART_PALETTE = [
+  '#3b82f6', '#6366f1', '#10b981', '#f59e0b',
+  '#ec4899', '#06b6d4', '#8b5cf6', '#14b8a6',
+];
 
 interface WorkforcePlanningProps {
   initialTab?: 'analytics' | 'radar';
 }
 
 export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab = 'analytics' }) => {
+  const { departments: settingsDepartments, horizons } = useSettings();
+  const [showAddDeptModal, setShowAddDeptModal] = useState(false);
   const [activeTab, setActiveTab] = useState<'analytics' | 'radar' | 'certifications'>(initialTab);
   const [radarView, setRadarView] = useState<'critical-roles' | 'retention-watch' | 'actions'>('critical-roles');
 
@@ -37,54 +36,22 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
     }
   }, [initialTab]);
   const [scope, setScope] = useState('All Departments');
-  const [horizon, setHorizon] = useState('Next 2 Quarters');
+  const [horizon, setHorizon] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [hiringAttrition, setHiringAttrition] = useState<any[]>([
-    { month: "Nov '25", hired: 3, attrition: 1 },
-    { month: "Dec '25", hired: 4, attrition: 2 },
-    { month: "Jan '26", hired: 6, attrition: 2 },
-    { month: "Feb '26", hired: 5, attrition: 1 },
-    { month: "Mar '26", hired: 4, attrition: 3 },
-    { month: "Apr '26", hired: 7, attrition: 2 },
-    { month: "May '26", hired: 5, attrition: 2 },
-    { month: "Jun '26", hired: 6, attrition: 4 },
-    { month: "Jul '26", hired: 4, attrition: 2 },
-    { month: "Aug '26", hired: 5, attrition: 1 },
-    { month: "Sep '26", hired: 4, attrition: 2 },
-    { month: "Oct '26", hired: 3, attrition: 1 },
-  ]);
-  const [deptDistribution, setDeptDistribution] = useState<any[]>([
-    { name: 'Customer Experience & Contact Centre', employees: 34 },
-    { name: 'Data Science & Retail Analytics', employees: 19 },
-    { name: 'Network Operations', employees: 19 },
-    { name: 'Digital Platforms & IT', employees: 17 },
-    { name: 'Mobile Core & 5G', employees: 16 },
-    { name: 'Cloud & Data Centre', employees: 13 },
-    { name: 'Enterprise & SD-WAN Solutions', employees: 10 },
-    { name: 'Cybersecurity', employees: 10 },
-    { name: 'Human Resources & Talent', employees: 7 },
-    { name: 'Group Executive Office', employees: 1 },
-  ]);
-  const [experienceDistribution, setExperienceDistribution] = useState<any[]>([
-    { name: 'Senior Specialist / Engineer', value: 54, count: 79 },
-    { name: 'Associate Level', value: 16, count: 24 },
-    { name: 'Lead / Principal Specialist', value: 16, count: 23 },
-    { name: 'Head of Department / Unit', value: 5, count: 7 },
-    { name: 'Operations Officer', value: 4, count: 6 },
-    { name: 'Principal Technical Staff', value: 3, count: 5 },
-    { name: 'Group Executive', value: 2, count: 2 },
-  ]);
-  const [skillShortages, setSkillShortages] = useState<any[]>(DEFAULT_SKILL_SHORTAGES);
+  const [hiringAttrition, setHiringAttrition] = useState<any[]>([]);
+  const [deptDistribution, setDeptDistribution] = useState<any[]>([]);
+  const [experienceDistribution, setExperienceDistribution] = useState<any[]>([]);
+  const [skillShortages, setSkillShortages] = useState<any[]>([]);
 
-  // Net Gap Pipeline State (Dynamic Calculation from 146 Employees)
-  const [netGapData, setNetGapData] = useState(DEFAULT_NET_GAP_DATA);
+  // Net Gap Pipeline State (Loaded from /api/workforce/net-gap-pipeline)
+  const [netGapData, setNetGapData] = useState<any | null>(null);
 
-  // Gap Heatmap State (Recommended Addition 2.8 from 146 Employees)
-  const [heatmapData, setHeatmapData] = useState<any | null>(DEFAULT_GAP_HEATMAP);
+  // Gap Heatmap State
+  const [heatmapData, setHeatmapData] = useState<any | null>(null);
 
-  // Critical Roles At Risk (Compound Rule from 146 Employees)
-  const [criticalRolesAtRisk, setCriticalRolesAtRisk] = useState<any[]>(DEFAULT_CRITICAL_ROLES_AT_RISK);
+  // Critical Roles At Risk
+  const [criticalRolesAtRisk, setCriticalRolesAtRisk] = useState<any[]>([]);
   const [selectedCriticalRole, setSelectedCriticalRole] = useState<any | null>(null);
 
   // At-Risk Radar & Interventions State
@@ -93,9 +60,15 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
   const [chattingEmployee, setChattingEmployee] = useState<{ name: string; role: string } | null>(null);
   const [selectedWorkforceEmployee, setSelectedWorkforceEmployee] = useState<{ id: string; name: string; role: string } | null>(null);
   const [riskSearchQuery, setRiskSearchQuery] = useState('');
-  
+
   // Certifications State
   const [certificationsData, setCertificationsData] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (horizons.length > 0 && !horizon) {
+      setHorizon(horizons[0].label);
+    }
+  }, [horizons, horizon]);
 
   const triggerToast = (message: string) => {
     setToastMessage(message);
@@ -104,19 +77,50 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
     }, 4000);
   };
 
+  const fallbackRiskProfiles = () => {
+    api.organization
+      .getRiskProfiles()
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setAtRiskEmployees(
+            data.map((d: any) => ({
+              name: d.employee_id,
+              employee_id: d.employee_id,
+              role: d.primary_factor,
+              dept: 'At-Risk Employee',
+              urgency: d.risk_level === 'Critical' ? 'High' : d.risk_level === 'High' ? 'Moderate' : 'Low',
+              burnoutScore: `${Math.round((d.burnout_probability || 0) * 100)}%`,
+              attritionRisk: Math.round(d.risk_score || 0),
+              perfCurrent: `${Math.round((d.career_stagnation_score || 0) * 100)}%`,
+              aiSuggestion: d.ai_retention_suggestion,
+              contributingFactors: d.primary_factor ? [d.primary_factor] : [],
+              trendDirection: 'Stable',
+              last1on1: d.last_1_on_1,
+            }))
+          );
+        } else {
+          setAtRiskEmployees([]);
+        }
+      })
+      .catch(() => setAtRiskEmployees([]));
+  };
+
   const loadData = () => {
     // 1. Dynamic Net Gap Pipeline
-    if (api.workforce && api.workforce.getNetGapPipeline) {
-      api.workforce.getNetGapPipeline(scope).then(res => {
+    api.workforce
+      .getNetGapPipeline(scope)
+      .then((res) => {
         if (res) setNetGapData(res);
-      }).catch(console.error);
-    }
+      })
+      .catch(() => setNetGapData(null));
 
     // 2. Capability Gaps & Skill Shortages from Module 2 API
-    if (api.workforce && api.workforce.getCapabilityGaps) {
-      api.workforce.getCapabilityGaps().then(res => {
-        if (res && res.data && res.data.length > 0) {
-          const ranked = res.data.map((r: any, idx: number) => {
+    api.workforce
+      .getCapabilityGaps(scope)
+      .then((res) => {
+        const list = res?.data ?? [];
+        if (Array.isArray(list) && list.length > 0) {
+          const ranked = list.map((r: any, idx: number) => {
             const primarySkill = r.skill_gaps && r.skill_gaps[0] ? r.skill_gaps[0] : null;
             return {
               rank: idx + 1,
@@ -124,10 +128,10 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
               role: r.role_title,
               skill: primarySkill ? primarySkill.skill_name : 'Core Capability',
               target_prof: primarySkill ? primarySkill.target_proficiency : 4,
-              mean_prof: primarySkill ? primarySkill.mean_effective_proficiency : 2.2,
+              mean_prof: primarySkill ? primarySkill.mean_effective_proficiency : 0,
               dept: r.dept,
               urgency: r.criticality_tier === 'Tier 1' || r.capability_gap_score > 0.4 ? 'HIGH' : 'MEDIUM',
-              gap: `-${r.headcount_gap || 3}`,
+              gap: `-${r.headcount_gap ?? 0}`,
               headcount_gap: r.headcount_gap,
               current_headcount: r.current_headcount,
               demand_headcount_net: r.demand_headcount_net,
@@ -142,177 +146,103 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
               knowledge_concentration_index: r.knowledge_concentration_index,
               retirement_exposure: r.retirement_exposure,
               critical_risk_flag: r.critical_risk_flag,
-              skill_gaps: r.skill_gaps || []
+              skill_gaps: r.skill_gaps || [],
             };
           });
           setSkillShortages(ranked);
         } else {
-          setSkillShortages(DEFAULT_SKILL_SHORTAGES);
+          setSkillShortages([]);
         }
-      }).catch(() => {
-        setSkillShortages(DEFAULT_SKILL_SHORTAGES);
-      });
-    }
+      })
+      .catch(() => setSkillShortages([]));
 
-    // 3. Compound Critical Roles at Risk (User Story 2: 3-leg compound rule)
-    if (api.workforce && api.workforce.getCriticalRolesAtRisk) {
-      api.workforce.getCriticalRolesAtRisk().then(res => {
-        if (res && res.at_risk_roles && res.at_risk_roles.length > 0) {
-          setCriticalRolesAtRisk(res.at_risk_roles);
-        } else {
-          setCriticalRolesAtRisk(DEFAULT_CRITICAL_ROLES_AT_RISK);
-        }
-      }).catch(() => {
-        setCriticalRolesAtRisk(DEFAULT_CRITICAL_ROLES_AT_RISK);
-      });
-    }
+    // 3. Compound Critical Roles at Risk
+    api.workforce
+      .getCriticalRolesAtRisk()
+      .then((res) => {
+        setCriticalRolesAtRisk(Array.isArray(res?.at_risk_roles) ? res.at_risk_roles : []);
+      })
+      .catch(() => setCriticalRolesAtRisk([]));
 
-    // 4. Gap Heatmap (Section 2.8 Recommended Addition)
-    if (api.workforce && api.workforce.getGapHeatmap) {
-      api.workforce.getGapHeatmap().then(res => {
-        if (res && res.matrix && res.matrix.length > 0) {
-          setHeatmapData(res);
-        } else {
-          setHeatmapData(DEFAULT_GAP_HEATMAP);
-        }
-      }).catch(() => {
-        setHeatmapData(DEFAULT_GAP_HEATMAP);
-      });
-    }
+    // 4. Gap Heatmap
+    api.workforce
+      .getGapHeatmap()
+      .then((res) => {
+        setHeatmapData(res && Array.isArray(res.matrix) && res.matrix.length > 0 ? res : null);
+      })
+      .catch(() => setHeatmapData(null));
 
-    // 5. Real 12-Month Trailing Trends & Distributions (from official Excel 146 Employees)
-    if (api.workforce && api.workforce.getWorkforceDistributions) {
-      api.workforce.getWorkforceDistributions().then(res => {
+    // 5. Distributions & Hiring/Attrition History
+    api.workforce
+      .getWorkforceDistributions()
+      .then((res) => {
         if (res) {
-          if (res.departments && res.departments.length > 0) {
-            setDeptDistribution(res.departments);
-          }
-          if (res.experience && res.experience.length > 0) {
-            setExperienceDistribution(res.experience);
-          }
-          if (res.hiring_attrition && res.hiring_attrition.length > 0) {
+          setDeptDistribution(Array.isArray(res.departments) ? res.departments : []);
+          setExperienceDistribution(Array.isArray(res.experience) ? res.experience : []);
+          if (Array.isArray(res.hiring_attrition) && res.hiring_attrition.length > 0) {
             setHiringAttrition(res.hiring_attrition);
           }
         }
-      }).catch(console.error);
-    }
+      })
+      .catch(() => {});
 
-    api.organization.getHistory({ limit: 12 }).then((data: any[]) => {
-      if (data && data.length > 0) {
-        setHiringAttrition(data.slice(-12).map((d: any) => ({
-          month: d.month,
-          hired: d.new_hires,
-          attrition: Math.round(d.total_headcount * d.voluntary_attrition_rate / 100),
-        })));
-      }
-    }).catch(() => {
-      // Retain authentic 12-month trailing defaults from Excel
-    });
+    api.organization
+      .getHistory({ limit: 12 })
+      .then((data: any[]) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setHiringAttrition(
+            data.slice(-12).map((d: any) => ({
+              month: d.month,
+              hired: d.new_hires ?? 0,
+              attrition: Math.round(((d.total_headcount || 0) * (d.voluntary_attrition_rate || 0)) / 100),
+            }))
+          );
+        }
+      })
+      .catch(() => {});
 
     // 7. At-Risk Risk Signals & Interventions
-    if (api.workforce && api.workforce.getRiskSignals) {
-      api.workforce.getRiskSignals().then(signals => {
-        if (signals && signals.length > 0) {
-          setAtRiskEmployees(signals.map((s: any) => ({
-            name: s.display_name || s.employee_id,
-            employee_id: s.employee_id,
-            role: s.role_title,
-            dept: s.dept || 'Engineering',
-            urgency: s.attrition_risk_band === 'High' ? 'High' : s.attrition_risk_band === 'Medium' ? 'Moderate' : 'Low',
-            burnoutScore: `${Math.round(s.knowledge_loss_likelihood * 100)}%`,
-            attritionRisk: Math.round(s.attrition_risk_score * 100),
-            perfCurrent: `${Math.round(s.confidence_level * 100)}% Conf.`,
-            aiSuggestion: s.top_contributing_factors && s.top_contributing_factors[0] ? s.top_contributing_factors[0] : 'High risk retention review.',
-            contributingFactors: s.top_contributing_factors || [],
-            trendDirection: s.trend_direction || 'Stable',
-            last1on1: s.calibration_review_due || '2026-10-15'
-          })));
+    api.workforce
+      .getRiskSignals()
+      .then((signals) => {
+        if (Array.isArray(signals) && signals.length > 0) {
+          setAtRiskEmployees(
+            signals.map((s: any) => ({
+              name: s.display_name || s.employee_id,
+              employee_id: s.employee_id,
+              role: s.role_title,
+              dept: s.dept || 'Enterprise',
+              urgency: s.attrition_risk_band === 'High' ? 'High' : s.attrition_risk_band === 'Medium' ? 'Moderate' : 'Low',
+              burnoutScore: `${Math.round((s.knowledge_loss_likelihood || 0) * 100)}%`,
+              attritionRisk: Math.round((s.attrition_risk_score || 0) * 100),
+              perfCurrent: `${Math.round((s.confidence_level || 0) * 100)}% Conf.`,
+              aiSuggestion: s.top_contributing_factors?.[0] || 'High risk retention review.',
+              contributingFactors: s.top_contributing_factors || [],
+              trendDirection: s.trend_direction || 'Stable',
+              last1on1: s.calibration_review_due || '',
+            }))
+          );
         } else {
           fallbackRiskProfiles();
         }
-      }).catch(fallbackRiskProfiles);
-    } else {
-      fallbackRiskProfiles();
-    }
+      })
+      .catch(fallbackRiskProfiles);
 
-    // 8. Intervention Effectiveness (Enriched Domain Fallback)
-    const defaultInterventions = [
-      {
-        role_group: 'Network & SD-WAN Engineering',
-        intervention_name: 'Workload Balancing & Shift Rotation',
-        risk_reduction_percentage: 24,
-        description: 'Cuts acute on-call cognitive fatigue & 24/7 incident burnout',
-        theme_color: 'rose'
-      },
-      {
-        role_group: 'Data Science & MLOps',
-        intervention_name: 'Model Shadowing & Knowledge Transfer',
-        risk_reduction_percentage: 21,
-        description: 'Eliminates single-point-of-failure silos in predictive pipelines',
-        theme_color: 'indigo'
-      },
-      {
-        role_group: 'Cloud & Cybersecurity',
-        intervention_name: 'Comp Calibration & Project Ownership',
-        risk_reduction_percentage: 19,
-        description: 'Prevents external market poaching of certified architects',
-        theme_color: 'emerald'
-      },
-      {
-        role_group: 'Core Telecom & 5G Systems',
-        intervention_name: 'Cross-Skilling Acceleration Path',
-        risk_reduction_percentage: 16,
-        description: 'Facilitates 4G legacy to 5G Standalone core skills transition',
-        theme_color: 'amber'
-      }
-    ];
-
-    api.organization.getInterventionEffectiveness().then(data => {
-      if (data && data.length > 0) {
-        setInterventionEffectiveness(data);
-      } else {
-        setInterventionEffectiveness(defaultInterventions);
-      }
-    }).catch(() => {
-      setInterventionEffectiveness(defaultInterventions);
-    });
+    // 8. Intervention Effectiveness
+    api.organization
+      .getInterventionEffectiveness()
+      .then((data) => {
+        setInterventionEffectiveness(Array.isArray(data) ? data : []);
+      })
+      .catch(() => setInterventionEffectiveness([]));
 
     // 9. Certifications Data Fetching
-    if (api.workforce) {
-      api.workforce.getCertificationExpiry().then(data => {
-        if (data && data.length > 0) {
-          setCertificationsData(data);
-        } else {
-          setCertificationsData([
-            { certification_id: 'CRT-0233', employee_id: 'EMP-1112', name: 'AWS Certified Machine Learning - Specialty', issuer: 'Amazon Web Services', expiry_date: '2026-11-20', days_to_expiry: 25, renewal_flag: true, verification_status: 'Verified', is_mandatory_for_role: true },
-            { certification_id: 'CRT-0102', employee_id: 'EMP-2115', name: 'Certified Kubernetes Administrator (CKA)', issuer: 'CNCF', expiry_date: '2026-11-05', days_to_expiry: 10, renewal_flag: true, verification_status: 'Verified', is_mandatory_for_role: true },
-            { certification_id: 'CRT-0103', employee_id: 'EMP-4011', name: 'Offensive Security Certified Professional', issuer: 'OffSec', expiry_date: '2026-10-15', days_to_expiry: -11, renewal_flag: true, verification_status: 'Verified', is_mandatory_for_role: true },
-            { certification_id: 'CRT-0104', employee_id: 'EMP-1042', name: 'Google Cloud Professional Data Engineer', issuer: 'Google Cloud', expiry_date: '2027-05-20', days_to_expiry: 206, renewal_flag: false, verification_status: 'Verified', is_mandatory_for_role: false }
-          ]);
-        }
-      }).catch(console.error);
-    }
-  };
-
-  const fallbackRiskProfiles = () => {
-    api.organization.getRiskProfiles().then(data => {
-      if (data && data.length > 0) {
-        setAtRiskEmployees(data.map((d: any) => ({
-          name: d.employee_id,
-          employee_id: d.employee_id,
-          role: d.primary_factor,
-          dept: 'At-Risk Employee',
-          urgency: d.risk_level === 'Critical' ? 'High' : d.risk_level === 'High' ? 'Moderate' : 'Low',
-          burnoutScore: `${Math.round(d.burnout_probability * 100)}%`,
-          attritionRisk: Math.round(d.risk_score),
-          perfCurrent: `${Math.round(d.career_stagnation_score * 100)}%`,
-          aiSuggestion: d.ai_retention_suggestion,
-          contributingFactors: [d.primary_factor || 'High workload impact', 'Market demand outreach'],
-          trendDirection: 'Stable',
-          last1on1: d.last_1_on_1,
-        })));
-      }
-    }).catch(console.error);
+    api.workforce
+      .getCertificationExpiry()
+      .then((data) => {
+        setCertificationsData(Array.isArray(data) ? data : []);
+      })
+      .catch(() => setCertificationsData([]));
   };
 
   useEffect(() => {
@@ -336,7 +266,7 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
   });
 
   return (
-    <div className="flex flex-col gap-6 relative pb-8 w-full">
+    <div className="flex flex-col gap-5 text-left w-full pb-12 relative">
 
       {/* Toast Alert Banner */}
       {toastMessage && (
@@ -356,272 +286,221 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
         </div>
       )}
 
-      {/* Page Header Bar - Clean Single Horizontal Row like Strategy Role Architect */}
-      <div className="flex flex-col gap-1 w-full pt-1">
-        
-        {/* Main Line: Title on Left, Standardized Action Toolbar on Right */}
-        <div className="flex flex-wrap items-center justify-between gap-3 w-full py-1">
-          
-          {/* Left: Title */}
-          <div className="flex items-center gap-2 shrink-0">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap">
-              Workforce Intelligence
-            </h1>
+      {/* Unified Controls & Tab Card */}
+      <section className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
+        <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+          {/* Integrated Clean Navigation Tabs */}
+          <div className="flex items-center gap-1.5 overflow-x-auto bg-slate-100/80 p-1 rounded-xl border border-slate-200/80">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setActiveTab('analytics');
+              }}
+              className={`h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                activeTab === 'analytics'
+                  ? 'bg-white text-blue-700 shadow-2xs border border-slate-200/80'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+              }`}
+            >
+              <Target size={13} className={activeTab === 'analytics' ? 'text-blue-600' : 'text-slate-400'} />
+              <span>Skill Shortages</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setActiveTab('radar');
+              }}
+              className={`h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                activeTab === 'radar'
+                  ? 'bg-white text-indigo-700 shadow-2xs border border-slate-200/80'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+              }`}
+            >
+              <BrainCircuit size={13} className={activeTab === 'radar' ? 'text-indigo-600' : 'text-slate-400'} />
+              <span>At-Risk Radar</span>
+              {criticalRolesAtRisk.length > 0 && (
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setActiveTab('certifications');
+              }}
+              className={`h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                activeTab === 'certifications'
+                  ? 'bg-white text-emerald-700 shadow-2xs border border-slate-200/80'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+              }`}
+            >
+              <Award size={13} className={activeTab === 'certifications' ? 'text-emerald-600' : 'text-slate-400'} />
+              <span>Certifications</span>
+              {certificationsData.some(c => c.renewal_flag) && (
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              )}
+            </button>
           </div>
 
-          {/* Right: Action Toolbar with Standard Heights & Paddings */}
           <div className="flex items-center gap-2 flex-wrap shrink-0">
-            
-            {/* Department Scope Selector */}
-            <div className="relative flex items-center">
-              <div className="flex items-center gap-2 h-9 px-3 bg-white hover:bg-slate-50 border border-slate-200/90 hover:border-slate-300 rounded-lg text-xs font-semibold text-slate-700 transition-all shadow-2xs">
-                <Building2 size={13} className="text-slate-400 shrink-0" />
-                <select
-                  value={scope}
-                  onChange={(e) => setScope(e.target.value)}
-                  className="bg-transparent focus:outline-none cursor-pointer pr-6 appearance-none text-slate-800 font-semibold text-xs max-w-[210px] truncate"
-                >
-                  <option value="All Departments">All Departments (Enterprise)</option>
-                  <option value="Data Science & Retail Analytics">Data Science & Retail Analytics (OU-004)</option>
-                  <option value="Enterprise & SD-WAN Solutions">Enterprise & SD-WAN Solutions (OU-002)</option>
-                  <option value="Network Operations">Network Operations (OU-001)</option>
-                  <option value="Cloud & Data Centre">Cloud & Data Centre (OU-003)</option>
-                  <option value="Mobile Core & 5G">Mobile Core & 5G (OU-008)</option>
-                  <option value="Cybersecurity">Cybersecurity (OU-007)</option>
-                  <option value="Customer Experience & Contact Centre">Customer Experience & Contact Centre (OU-005)</option>
-                  <option value="Digital Platforms & IT">Digital Platforms & IT (OU-006)</option>
-                  <option value="Human Resources & Talent">Human Resources & Talent (OU-009)</option>
-                </select>
-                <ChevronDown size={12} className="text-slate-400 pointer-events-none -ml-4" />
-              </div>
+            <div className="relative inline-flex items-center">
+              <Building2 size={14} className="text-slate-400 pointer-events-none absolute left-3" />
+              <select
+                aria-label="Department scope"
+                value={scope}
+                onChange={(e) => {
+                  if (e.target.value === '__add__') {
+                    setShowAddDeptModal(true);
+                    return;
+                  }
+                  setScope(e.target.value);
+                }}
+                className="h-9 pl-8.5 pr-8 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-700 shadow-2xs focus:outline-none focus:border-blue-300 cursor-pointer appearance-none max-w-[230px] truncate transition-colors"
+              >
+                <option value="All Departments">All Departments (Enterprise)</option>
+                {settingsDepartments.map((dept) => (
+                  <option key={dept.id} value={dept.name}>
+                    {dept.name}{dept.code ? ` (${dept.code})` : ''}
+                  </option>
+                ))}
+                <option value="__add__">+ Add New Department...</option>
+              </select>
+              <ChevronDown size={13} className="text-slate-400 pointer-events-none absolute right-2.5" />
             </div>
 
-            {/* Horizon Selector */}
-            <div className="relative flex items-center">
-              <div className="flex items-center gap-2 h-9 px-3 bg-white hover:bg-slate-50 border border-slate-200/90 hover:border-slate-300 rounded-lg text-xs font-semibold text-slate-700 transition-all shadow-2xs">
-                <Clock size={13} className="text-slate-400 shrink-0" />
-                <select
-                  value={horizon}
-                  onChange={(e) => setHorizon(e.target.value)}
-                  className="bg-transparent focus:outline-none cursor-pointer pr-6 appearance-none text-slate-800 font-semibold text-xs"
-                >
-                  <option>Next 2 Quarters (FY26)</option>
-                  <option>Next Year (FY27)</option>
-                  <option>Next 3 Years (FY28)</option>
-                </select>
-                <ChevronDown size={12} className="text-slate-400 pointer-events-none -ml-4" />
-              </div>
+            <div className="relative inline-flex items-center">
+              <Clock size={14} className="text-slate-400 pointer-events-none absolute left-3" />
+              <select
+                aria-label="Planning horizon"
+                value={horizon}
+                onChange={(e) => setHorizon(e.target.value)}
+                className="h-9 pl-8.5 pr-8 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-700 shadow-2xs focus:outline-none focus:border-blue-300 cursor-pointer appearance-none transition-colors"
+              >
+                {horizons.map((h) => (
+                  <option key={h.id} value={h.label}>
+                    {h.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={13} className="text-slate-400 pointer-events-none absolute right-2.5" />
             </div>
 
-            <div className="h-5 w-px bg-slate-200 hidden sm:block mx-0.5" />
-
-            {/* Run Refresh Action Button */}
             <button
+              type="button"
               onClick={handleGenerate}
               disabled={isGenerating}
-              className="inline-flex items-center justify-center gap-2 h-9 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg text-xs font-bold shadow-xs hover:shadow-sm transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98] disabled:opacity-60"
-              style={{ backgroundColor: '#2563eb', color: '#ffffff' }}
+              className="inline-flex items-center justify-center gap-2 h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
             >
-              <Activity size={13} className={isGenerating ? 'animate-spin text-white' : 'text-white'} />
-              <span className="text-white">{isGenerating ? 'Recalculating...' : 'Run Refresh'}</span>
+              <Activity size={13} className={isGenerating ? 'animate-spin' : ''} />
+              <span>{isGenerating ? 'Recalculating...' : 'Run Refresh'}</span>
             </button>
           </div>
         </div>
-
-        {/* Subtitle Description */}
-        <p className="text-xs text-slate-500 max-w-2xl mb-1">
-          Monitor workforce capability gaps, at-risk roles, and succession health across teams.
-        </p>
-      </div>
-
-      {/* Integrated Navigation Tabs Segment - Spacious & Elegant Executive Bar */}
-      <div className="relative z-30 mb-4 flex items-center overflow-x-auto pb-1 pointer-events-auto">
-        <div className="inline-flex items-center p-2 rounded-2xl bg-slate-100/95 border border-slate-200/90 shadow-sm gap-2 min-w-max h-14">
-          
-          {/* Tab 1: Capability & Skill Shortages */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setActiveTab('analytics');
-            }}
-            className={`h-10 sm:h-11 px-6 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-3 select-none relative z-10 ${
-              activeTab === 'analytics'
-                ? 'bg-white text-blue-700 shadow-md border border-slate-200/90 ring-1 ring-blue-500/20 transform -translate-y-0.5'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/70 hover:shadow-2xs'
-            }`}
-          >
-            <div className={`p-1 rounded-lg ${activeTab === 'analytics' ? 'bg-blue-50 text-blue-600' : 'text-slate-400'}`}>
-              <Target size={17} />
-            </div>
-            <span>Capability & Skill Shortages</span>
-          </button>
-
-          {/* Tab 2: At-Risk & Burnout Radar */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setActiveTab('radar');
-            }}
-            className={`h-10 sm:h-11 px-6 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-3 relative z-10 select-none ${
-              activeTab === 'radar'
-                ? 'bg-white text-indigo-700 shadow-md border border-slate-200/90 ring-1 ring-indigo-500/20 transform -translate-y-0.5'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/70 hover:shadow-2xs'
-            }`}
-          >
-            <div className={`p-1 rounded-lg ${activeTab === 'radar' ? 'bg-indigo-50 text-indigo-600' : 'text-slate-400'}`}>
-              <BrainCircuit size={17} />
-            </div>
-            <span>At-Risk & Critical Roles Radar</span>
-            {criticalRolesAtRisk.length > 0 && (
-              <span className="flex h-2.5 w-2.5 relative ml-1">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-600"></span>
-              </span>
-            )}
-          </button>
-
-          {/* Tab 3: Compliance & Certifications */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setActiveTab('certifications');
-            }}
-            className={`h-10 sm:h-11 px-6 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center gap-3 relative z-10 select-none ${
-              activeTab === 'certifications'
-                ? 'bg-white text-emerald-700 shadow-md border border-slate-200/90 ring-1 ring-emerald-500/20 transform -translate-y-0.5'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/70 hover:shadow-2xs'
-            }`}
-          >
-            <div className={`p-1 rounded-lg ${activeTab === 'certifications' ? 'bg-emerald-50 text-emerald-600' : 'text-slate-400'}`}>
-              <Award size={17} />
-            </div>
-            <span>Compliance & Certifications (90-Day Window)</span>
-            {certificationsData.some(c => c.renewal_flag) && (
-              <span className="flex h-2.5 w-2.5 relative ml-1">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
-              </span>
-            )}
-          </button>
-        </div>
-      </div>
+      </section>
 
       {/* Main Container Content */}
       <div className="transition-all duration-300 w-full" style={{ opacity: isGenerating ? 0.5 : 1, pointerEvents: isGenerating ? 'none' : 'auto', filter: isGenerating ? 'blur(2px)' : 'none' }}>
 
         {/* TAB 1: CAPABILITY & SKILL SHORTAGES */}
         {activeTab === 'analytics' && (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-5">
 
             {/* Dynamic Headcount Trajectory & Net Gap Equation Strip */}
-            <div
-              className="p-5 sm:p-6 rounded-3xl border transition-all shadow-sm"
-              style={{
-                background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.9) 100%)',
-                borderColor: '#cbd5e1',
-                boxShadow: '0 8px 30px rgba(0, 0, 0, 0.04)'
-              }}
-            >
+            <div className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs p-5">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 shadow-2xs">
-                    <TrendingUp size={18} />
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                    <TrendingUp size={16} />
                   </div>
                   <div>
-                    <h3 className="text-sm font-black uppercase text-slate-800 tracking-wider">Headcount Trajectory & Net Gap Pipeline</h3>
-                    <p className="text-xs font-semibold text-slate-400 mt-0.5">Automated Gap Calculation: Baseline Staff - Attrition - Retirements + Strategy Growth = Net Gap</p>
+                    <h3 className="text-sm font-bold text-slate-900">Headcount Trajectory & Net Gap Pipeline</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">Baseline Staff − Attrition − Retirements + Growth Demand = Net Gap</p>
                   </div>
                 </div>
               </div>
 
               {/* Connected Math Equation Flow Strip */}
-              <div className="flex items-center justify-between gap-2 sm:gap-3 bg-slate-100/80 p-3 sm:p-4 rounded-2xl border border-slate-200/80 overflow-x-auto">
+              <div className="flex flex-wrap 2xl:flex-nowrap items-stretch justify-between gap-2.5 bg-slate-50/80 p-3 rounded-xl border border-slate-200/80">
 
                 {/* 1. Baseline Current Headcount */}
-                <div className="flex items-center gap-3.5 bg-white px-4 py-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-blue-400 transition-all flex-1 min-w-[145px] min-h-[64px]">
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shrink-0">
-                    <Users size={18} />
+                <div className="flex items-center gap-3 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/90 shadow-2xs flex-1 min-w-[140px]">
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shrink-0">
+                    <Users size={15} />
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-2xl font-black text-slate-900 leading-tight">{netGapData.baseline_staff}</span>
+                    <span className="text-base font-bold text-slate-900 leading-tight tabular-nums">{netGapData?.baseline_staff ?? '—'}</span>
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Baseline Staff</span>
                   </div>
                 </div>
 
                 {/* Operator 1: - */}
-                <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 font-black text-sm flex items-center justify-center shrink-0 shadow-2xs border border-slate-300">
+                <div className="w-7 h-7 self-center rounded-full bg-slate-200/80 text-slate-600 font-bold text-xs flex items-center justify-center shrink-0">
                   -
                 </div>
 
                 {/* 2. Expected Attrition */}
-                <div className="flex items-center gap-3.5 bg-white px-4 py-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 transition-all flex-1 min-w-[145px] min-h-[64px]">
-                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100 shrink-0">
-                    <UserMinus size={18} />
+                <div className="flex items-center gap-3 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/90 shadow-2xs flex-1 min-w-[140px]">
+                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100 shrink-0">
+                    <UserMinus size={15} />
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-2xl font-black text-amber-600 leading-tight">{netGapData.attrition}</span>
+                    <span className="text-base font-bold text-amber-600 leading-tight tabular-nums">{netGapData?.attrition ?? '—'}</span>
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Attrition</span>
                   </div>
                 </div>
 
                 {/* Operator 2: - */}
-                <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 font-black text-sm flex items-center justify-center shrink-0 shadow-2xs border border-slate-300">
+                <div className="w-7 h-7 self-center rounded-full bg-slate-200/80 text-slate-600 font-bold text-xs flex items-center justify-center shrink-0">
                   -
                 </div>
 
                 {/* 3. Retirements (3-Year Exposure) */}
-                <div className="flex items-center gap-3.5 bg-white px-4 py-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-purple-400 transition-all flex-1 min-w-[145px] min-h-[64px]">
-                  <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-100 shrink-0">
-                    <Award size={18} />
+                <div className="flex items-center gap-3 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/90 shadow-2xs flex-1 min-w-[140px]">
+                  <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-100 shrink-0">
+                    <Award size={15} />
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-2xl font-black text-purple-700 leading-tight">{netGapData.retirements}</span>
+                    <span className="text-base font-bold text-purple-700 leading-tight tabular-nums">{netGapData?.retirements ?? '—'}</span>
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Retirements (3y)</span>
                   </div>
                 </div>
 
                 {/* Operator 3: + */}
-                <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-black text-sm flex items-center justify-center shrink-0 shadow-2xs border border-emerald-300">
+                <div className="w-7 h-7 self-center rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold text-xs flex items-center justify-center shrink-0">
                   +
                 </div>
 
                 {/* 4. Planned Growth */}
-                <div className="flex items-center gap-3.5 bg-white px-4 py-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-emerald-400 transition-all flex-1 min-w-[145px] min-h-[64px]">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shrink-0">
-                    <UserPlus size={18} />
+                <div className="flex items-center gap-3 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/90 shadow-2xs flex-1 min-w-[140px]">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shrink-0">
+                    <UserPlus size={15} />
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-2xl font-black text-emerald-600 leading-tight">{netGapData.growth_demand}</span>
+                    <span className="text-base font-bold text-emerald-600 leading-tight tabular-nums">{netGapData?.growth_demand ?? '—'}</span>
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Growth Demand</span>
                   </div>
                 </div>
 
                 {/* Equal Operator: = */}
-                <div className="w-9 h-9 rounded-full bg-slate-900 text-white font-black text-base flex items-center justify-center shrink-0 shadow-md border border-slate-800">
+                <div className="w-7 h-7 self-center rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
                   =
                 </div>
 
                 {/* 5. Net Shortage Output Highlight */}
-                <div
-                  className="flex items-center gap-3.5 px-4 py-3.5 rounded-2xl transition-all flex-1 min-w-[160px] min-h-[64px]"
-                  style={{
-                    background: 'linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%)',
-                    border: '1.5px solid #f43f5e',
-                    boxShadow: '0 6px 16px rgba(225, 29, 72, 0.2)'
-                  }}
-                >
-                  <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-xs animate-pulse">
-                    <ShieldAlert size={20} />
+                <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-rose-50/80 border border-rose-200 flex-1 min-w-[155px]">
+                  <div className="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0">
+                    <ShieldAlert size={16} />
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-2xl font-black text-rose-600 leading-tight">{netGapData.net_shortage}</span>
-                    <span className="text-[10px] font-black text-rose-700 uppercase tracking-wider">NET SHORTAGE</span>
+                    <span className="text-base font-bold text-rose-700 leading-tight tabular-nums">{netGapData?.net_shortage ?? '—'}</span>
+                    <span className="text-[10px] font-bold text-rose-600 uppercase tracking-wider">Net Shortage</span>
                   </div>
                 </div>
 
@@ -629,22 +508,22 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
             </div>
 
             {/* Main Grid: Shortages & Trends */}
-            <div className="grid grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
               {/* Left Column: Ranked Capability Gaps with Module 2 Metrics */}
-              <div className="col-span-2 flex flex-col gap-6">
-                <Card className="glass-panel p-6 flex flex-col gap-5 border border-slate-200/80 transition-all duration-300 hover:shadow-md">
-                  <div className="flex justify-between items-center border-b border-slate-200 pb-4">
+              <div className="lg:col-span-2 flex flex-col gap-5">
+                <Card className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs p-5 flex flex-col gap-4">
+                  <div className="flex justify-between items-center border-b border-slate-100 pb-3.5">
                     <div>
-                      <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-3">
-                        <div className="p-2 bg-blue-50 text-blue-600 rounded-lg border border-blue-100 shadow-2xs"><Target size={20} /></div>
+                      <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <div className="w-7 h-7 bg-blue-50 text-blue-600 rounded-lg border border-blue-100 flex items-center justify-center shrink-0"><Target size={14} /></div>
                         Ranked Capability Gaps & Strategic Fulfilment
                       </h3>
-                      <p className="text-xs text-slate-500 font-medium mt-1">
-                        Derived against Module 1 Role-Skill Map with Time-to-Close (Build/Buy) and Closure Feasibility.
+                      <p className="text-xs text-slate-500 mt-1">
+                        Derived against the Enterprise Role-Skill Map with Time-to-Close (Build/Buy) and Closure Feasibility.
                       </p>
                     </div>
-                    <button onClick={() => triggerToast("Exporting Module 2 Capability Gap Report with 5B Fulfilment routes to PDF...")} className="text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors cursor-pointer px-3 py-1.5 bg-blue-50 hover:bg-blue-100 rounded-lg border border-blue-200 flex items-center gap-1.5 shadow-2xs">
+                    <button onClick={() => triggerToast("Exporting Capability Gap Report...")} className="text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer px-3 py-1.5 bg-blue-50 rounded-xl border border-blue-200/80 flex items-center gap-1.5 shrink-0">
                       Export Report
                     </button>
                   </div>
@@ -742,7 +621,7 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
                         </div>
 
                         {/* Row 3: 5-Column Symmetrical Metrics Grid */}
-                        <div className="grid grid-cols-5 gap-2 text-center text-xs pt-0.5">
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs pt-0.5">
                           <div className="bg-slate-50/90 rounded-xl p-2 border border-slate-200/60">
                             <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Build Time</div>
                             <div className="font-extrabold text-slate-800 mt-0.5">{item.time_to_close_build_months || 6} mo</div>
@@ -775,18 +654,18 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
                 </div>
 
               {/* Right Column: Workforce Distributions */}
-              <div className="col-span-1 flex flex-col gap-6">
+              <div className="col-span-1 flex flex-col gap-5">
 
                 {/* Department Distribution */}
-                <Card className="glass-panel flex flex-col p-6 relative transition-all duration-300 hover:shadow-md border border-slate-200/80" style={{ minHeight: '390px' }}>
-                  <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2 mb-1"><Users size={20} className="text-blue-600" /> Department Distribution</h3>
+                <Card className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs flex flex-col p-5 relative" style={{ minHeight: '390px' }}>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-1"><Users size={16} className="text-blue-600" /> Department Distribution</h3>
                   <p className="text-xs text-slate-500 mb-3 font-medium">Headcount spread across major operational divisions.</p>
                   <div className="w-full relative flex justify-center items-center" style={{ height: '180px' }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
                         <Pie data={deptDistribution} cx="50%" cy="50%" innerRadius={42} outerRadius={68} paddingAngle={2} dataKey="employees" stroke="#ffffff" strokeWidth={2}>
                           {deptDistribution.map((_, index) => (
-                            <Cell key={`cell-${index}`} fill={DEPT_COLORS[index % DEPT_COLORS.length]} />
+                            <Cell key={`cell-${index}`} fill={CHART_PALETTE[index % CHART_PALETTE.length]} />
                           ))}
                         </Pie>
                         <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff', fontWeight: 'bold' }} />
@@ -797,7 +676,7 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
                     {deptDistribution.map((d, i) => (
                       <div key={d.name} title={`${d.name}: ${d.employees} employees`} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-xl border border-slate-200/80 shadow-2xs hover:border-blue-300 transition-colors">
                         <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs" style={{ backgroundColor: DEPT_COLORS[i % DEPT_COLORS.length] }}></div>
+                          <div className="w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs" style={{ backgroundColor: CHART_PALETTE[i % CHART_PALETTE.length] }}></div>
                           <span className="text-[11px] font-bold text-slate-700 truncate">{d.name}</span>
                         </div>
                         <span className="text-[11px] font-black text-slate-900 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200 shrink-0 ml-1.5">{d.employees}</span>
@@ -807,15 +686,15 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
                 </Card>
 
                 {/* Experience Levels */}
-                <Card className="glass-panel flex flex-col p-6 relative transition-all duration-300 hover:shadow-md border border-slate-200/80" style={{ minHeight: '390px' }}>
-                  <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2 mb-1"><Layers size={20} className="text-blue-600" /> Seniority & Experience Levels</h3>
+                <Card className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs flex flex-col p-5 relative" style={{ minHeight: '390px' }}>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-1"><Layers size={16} className="text-blue-600" /> Seniority & Experience Levels</h3>
                   <p className="text-xs text-slate-500 mb-3 font-medium">Tenure and seniority makeup across active roles.</p>
                   <div className="w-full relative flex justify-center items-center" style={{ height: '180px' }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
                         <Pie data={experienceDistribution} cx="50%" cy="50%" innerRadius={35} outerRadius={68} dataKey="value" stroke="#ffffff" strokeWidth={2.5}>
                           {experienceDistribution.map((_, index) => (
-                            <Cell key={`cell-${index}`} fill={EXP_COLORS[index % EXP_COLORS.length]} />
+                            <Cell key={`cell-${index}`} fill={CHART_PALETTE[index % CHART_PALETTE.length]} />
                           ))}
                         </Pie>
                         <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff', fontWeight: 'bold' }} />
@@ -826,7 +705,7 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
                     {experienceDistribution.map((d, i) => (
                       <div key={d.name} className="flex items-center justify-between p-2 bg-white rounded-xl border border-slate-200/80 shadow-2xs hover:border-blue-400 transition-colors cursor-pointer group">
                         <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-2.5 h-2.5 rounded-full shadow-2xs group-hover:scale-110 transition-transform shrink-0" style={{ backgroundColor: EXP_COLORS[i % EXP_COLORS.length] }}></div>
+                          <div className="w-2.5 h-2.5 rounded-full shadow-2xs group-hover:scale-110 transition-transform shrink-0" style={{ backgroundColor: CHART_PALETTE[i % CHART_PALETTE.length] }}></div>
                           <span className="text-xs font-bold text-slate-700 group-hover:text-blue-600 transition-colors truncate">{d.name}</span>
                         </div>
                         <span className="text-xs font-black text-slate-900 bg-slate-50 px-2.5 py-0.5 rounded-md border border-slate-200 shrink-0 ml-1.5">{d.value}% ({d.count || 0})</span>
@@ -839,11 +718,11 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
             </div>
 
             {/* Full-Width 12-Month Trajectory: Hiring vs Attrition Trends (Aligned with Page) */}
-            <Card className="glass-panel w-full flex flex-col p-6 relative overflow-hidden transition-all duration-300 hover:shadow-md min-h-[360px] border border-slate-200/80 rounded-3xl shadow-xs">
+            <Card className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs w-full flex flex-col p-5 relative overflow-hidden min-h-[360px]">
               <div className="flex justify-between items-center mb-4 z-10 flex-wrap gap-2">
                 <div>
-                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                    <TrendingUp size={20} className="text-blue-600" /> Hiring vs Attrition Trends
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <TrendingUp size={16} className="text-blue-600" /> Hiring vs Attrition Trends
                   </h3>
                   <p className="text-xs text-slate-500 font-medium mt-0.5">
                     Historical net headcount movements over trailing 12 months (Nov &apos;25 &ndash; Oct &apos;26).
@@ -884,10 +763,10 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
 
             {/* Section 2.8 Recommended Addition: Gap Heat Map by Org Unit against Skill Family */}
             {heatmapData && (
-              <Card className="glass-panel p-6 border border-slate-200/80 rounded-3xl shadow-sm">
-                <div className="flex justify-between items-center mb-4">
+              <Card className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs p-5">
+                <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
                   <div>
-                    <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2 uppercase tracking-wider">
+                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                       <Layers size={16} className="text-blue-600" />
                       Capability Gap Heat Map
                     </h3>
@@ -1010,7 +889,7 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
               </div>
 
               <div className="text-xs text-slate-500 font-medium">
-                {radarView === 'critical-roles' && '5 roles requiring recruitment or succession planning'}
+                {radarView === 'critical-roles' && `${criticalRolesAtRisk.length} role${criticalRolesAtRisk.length === 1 ? '' : 's'} requiring recruitment or succession planning`}
                 {radarView === 'retention-watch' && 'Team members monitored for workload and retention'}
                 {radarView === 'actions' && 'HR retention strategies to mitigate attrition'}
               </div>
@@ -1032,7 +911,7 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {criticalRolesAtRisk.map((r) => {
-                        const topSkill = r.skill_gaps && r.skill_gaps[0] ? r.skill_gaps[0].skill_name : 'Architecture';
+                        const topSkill = r.skill_gaps && r.skill_gaps[0] ? r.skill_gaps[0].skill_name : 'Skill Assessment Pending';
                         const shortage = r.headcount_gap ? `-${r.headcount_gap} FTE Shortage` : 'Succession Gap';
 
                         return (
@@ -1138,7 +1017,7 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
                                 onClick={() => setChattingEmployee({ name: emp.name, role: emp.role })}
                                 className="px-3 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition-colors cursor-pointer"
                               >
-                                AI Advice
+                                Retention Plan
                               </button>
                             </td>
                           </tr>
@@ -1152,7 +1031,7 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
 
             {/* SUB-VIEW 3: RECOMMENDED ACTIONS */}
             {radarView === 'actions' && (
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {interventionEffectiveness.map((item, index) => (
                   <div key={index} className="p-4 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between gap-3">
                     <div>
@@ -1187,34 +1066,34 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
 
         {/* TAB 3: COMPLIANCE & CERTIFICATIONS (With 90-Day Window & Mandatory Skill Flags) */}
         {activeTab === 'certifications' && (
-          <div className="flex flex-col gap-6">
-            <Card className="p-6 glass-panel rounded-3xl border border-slate-200/80 shadow-sm relative overflow-hidden">
-              <div className="flex justify-between items-center mb-6">
+          <div className="flex flex-col gap-5">
+            <Card className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs relative overflow-hidden">
+              <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
                 <div>
-                  <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                    <Award size={20} className="text-blue-600" /> Certification Expiry & Mandatory Skill Exposure
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Award size={16} className="text-blue-600" /> Certification Expiry & Mandatory Skill Exposure
                   </h3>
-                  <p className="text-xs font-semibold text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 mt-1">
                     Monitors certifications gating mandatory skills inside the 90-day notification window to avoid audit non-compliance.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-[10px] font-extrabold border border-amber-200 uppercase tracking-widest shadow-2xs">
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-[11px] font-bold border border-amber-200">
                     {certificationsData.filter(c => c.renewal_flag).length} Action Required (Within 90 Days)
                   </span>
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+              <div className="overflow-x-auto rounded-xl border border-slate-200/90 bg-white">
                 <table className="w-full text-left border-collapse min-w-[950px]">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50/90 h-16 min-h-[64px]">
-                      <th className="py-5 px-6 text-xs font-black text-slate-600 uppercase tracking-wider align-middle leading-normal min-w-[240px]">Employee</th>
-                      <th className="py-5 px-5 text-xs font-black text-slate-600 uppercase tracking-wider align-middle leading-normal min-w-[280px]">Certification & Authority</th>
-                      <th className="py-5 px-5 text-xs font-black text-slate-600 uppercase tracking-wider align-middle leading-normal min-w-[140px]">Verification</th>
-                      <th className="py-5 px-5 text-xs font-black text-slate-600 uppercase tracking-wider align-middle leading-normal min-w-[130px]">Expiry Date</th>
-                      <th className="py-5 px-5 text-xs font-black text-slate-600 uppercase tracking-wider align-middle leading-normal min-w-[140px]">Days Remaining</th>
-                      <th className="py-5 px-6 text-xs font-black text-slate-600 uppercase tracking-wider align-middle leading-normal min-w-[180px]">Renewal Status</th>
+                    <tr className="border-b border-slate-200 bg-slate-50/80 h-11">
+                      <th className="py-3 px-5 text-[11px] font-bold text-slate-500 uppercase tracking-wider align-middle min-w-[240px]">Employee</th>
+                      <th className="py-3 px-4 text-[11px] font-bold text-slate-500 uppercase tracking-wider align-middle min-w-[260px]">Certification & Authority</th>
+                      <th className="py-3 px-4 text-[11px] font-bold text-slate-500 uppercase tracking-wider align-middle min-w-[140px]">Verification</th>
+                      <th className="py-3 px-4 text-[11px] font-bold text-slate-500 uppercase tracking-wider align-middle min-w-[130px]">Expiry Date</th>
+                      <th className="py-3 px-4 text-[11px] font-bold text-slate-500 uppercase tracking-wider align-middle min-w-[140px]">Days Remaining</th>
+                      <th className="py-3 px-5 text-[11px] font-bold text-slate-500 uppercase tracking-wider align-middle min-w-[180px]">Renewal Status</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1273,7 +1152,7 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
                           <td className="py-4.5 px-5 align-middle min-w-[130px] text-xs font-black text-slate-700">{cert.expiry_date}</td>
                           <td className="py-4.5 px-5 align-middle min-w-[140px]">
                             <div className="flex items-center gap-1.5">
-                              <span className={`text-lg font-black ${cert.days_to_expiry < 0 ? 'text-rose-600' : cert.days_to_expiry <= 30 ? 'text-rose-600' : cert.days_to_expiry <= 90 ? 'text-amber-500' : 'text-emerald-600'}`}>
+                              <span className={`text-sm font-bold ${cert.days_to_expiry < 0 ? 'text-rose-600' : cert.days_to_expiry <= 30 ? 'text-rose-600' : cert.days_to_expiry <= 90 ? 'text-amber-500' : 'text-emerald-600'}`}>
                                 {cert.days_to_expiry}
                               </span>
                               <span className="text-[10px] font-black text-slate-400 uppercase">Days</span>
@@ -1332,12 +1211,12 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
                   <span className="text-slate-400 uppercase font-bold text-[10px]">Headcount Shortage</span>
-                  <div className="text-lg font-black text-slate-900 mt-1">{selectedCriticalRole.headcount_gap} FTE</div>
+                  <div className="text-base font-bold text-slate-900 mt-1">{selectedCriticalRole.headcount_gap} FTE</div>
                   <div className="text-[11px] text-slate-500">Target: {selectedCriticalRole.demand_headcount_net} | Current: {selectedCriticalRole.current_headcount}</div>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
                   <span className="text-slate-400 uppercase font-bold text-[10px]">Succession Pipeline</span>
-                  <div className="text-lg font-black text-rose-600 mt-1">{selectedCriticalRole.ready_successors || 0} Ready</div>
+                  <div className="text-base font-bold text-rose-600 mt-1">{selectedCriticalRole.ready_successors || 0} Ready</div>
                   <div className="text-[11px] text-slate-500">Requires cross-training</div>
                 </div>
               </div>
@@ -1392,6 +1271,14 @@ export const WorkforcePlanning: React.FC<WorkforcePlanningProps> = ({ initialTab
         />
       )}
 
+      <QuickAddDepartmentModal
+        isOpen={showAddDeptModal}
+        onClose={() => setShowAddDeptModal(false)}
+        onCreated={(deptName) => {
+          setScope(deptName);
+          triggerToast(`Added department "${deptName}" to Organization Twin.`);
+        }}
+      />
     </div>
   );
 };
